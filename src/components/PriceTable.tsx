@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react"
-import { Delta, Panel, SearchInput, SegmentedControl, StatusMessage, cn, rowActionClass, selectedRowClass, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
-import { formatDateShort, formatPct, formatPrice, trendDirection } from "#/lib/format.ts"
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Comparison, Panel, SearchInput, SegmentedControl, StatusMessage, cn, rowActionClass, selectedDetailRowClass, selectedRowClass, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
+import { formatDateShort, formatPct, formatPrice } from "#/lib/format.ts"
+import { nationalComparison } from "#/lib/national-comparison.ts"
+import { revealScrollLeft } from "#/lib/nav-scroll.ts"
 import type { PriceUnit } from "#/data/catalog.ts"
 
 export type TableRow = {
@@ -17,9 +19,31 @@ type PriceTableProps = {
   average: number | null
   selectedCode: string | null
   onSelect: (code: string) => void
+  /** Compact result shown directly under the selected row, or above the table while a search hides that row. */
+  selectedDetail?: ReactNode
 }
 
 type SortKey = "price-desc" | "price-asc" | "name"
+
+/** Rows shown are not prices observed: count both, scoped to the current search. */
+export function tableCoverage(visible: readonly TableRow[], total: number): string {
+  const priced = visible.filter((row) => row.price != null).length
+  const shown = visible.length === total ? `${total} provinsi ditampilkan` : `${visible.length} dari ${total} provinsi ditampilkan`
+  return `${shown} · ${priced} ada harga`
+}
+
+/** Scroll only the table box, never the page, so the selected row and its detail sit inside it. */
+function revealSelectedRow(scroller: HTMLElement | null) {
+  const row = scroller?.querySelector<HTMLElement>("tr[aria-selected=true]")
+  if (scroller == null || row == null) return
+  const origin = scroller.getBoundingClientRect().top - scroller.scrollTop
+  const detail = row.nextElementSibling
+  const last = detail instanceof HTMLElement && !detail.hasAttribute("tabindex") ? detail : row
+  const header = scroller.querySelector("thead")?.getBoundingClientRect().height ?? 0
+  const top = row.getBoundingClientRect().top - origin - header
+  const bottom = last.getBoundingClientRect().bottom - origin
+  scroller.scrollTop = revealScrollLeft({ scrollLeft: scroller.scrollTop, width: scroller.clientHeight }, { left: top, right: bottom }, 0)
+}
 
 /** Sortable, searchable province price table synced with the map. */
 export function PriceTable({
@@ -30,9 +54,17 @@ export function PriceTable({
   average,
   selectedCode,
   onSelect,
+  selectedDetail,
 }: PriceTableProps) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("price-desc")
+
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Runs after the router restores remembered scroll positions on back/forward.
+    const frame = requestAnimationFrame(() => revealSelectedRow(scrollerRef.current))
+    return () => cancelAnimationFrame(frame)
+  }, [selectedCode])
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -51,7 +83,7 @@ export function PriceTable({
       title={`Harga ${commodityName} per provinsi`}
       description={
         <span className="tabular-nums">
-          {formatDateShort(date)} · {visible.length} dari {rows.length}
+          {formatDateShort(date)} · {tableCoverage(visible, rows.length)}
         </span>
       }
       toolbar={
@@ -77,25 +109,30 @@ export function PriceTable({
         </>
       }
     >
-      <div className="max-h-[480px] overflow-auto">
+      {selectedCode != null && selectedDetail != null && !visible.some((row) => row.regionCode === selectedCode) ? (
+        // The selected row is filtered out by the search; its result and link stay with the table instead of vanishing.
+        <div className={cn(selectedDetailRowClass, "border-b border-hairline px-4 py-3")}>{selectedDetail}</div>
+      ) : null}
+      <div ref={scrollerRef} className="max-h-[480px] overflow-auto">
         <table className={tableClass}>
           <thead className="sticky top-0">
             <tr>
               <th className={thClass("start")}>Provinsi</th>
-              <th className={thClass("end")}>Harga</th>
-              <th className={thClass("end")}>Dibanding rata-rata</th>
+              <th className={thClass("end")}>Harga<span aria-hidden="true" className="sm:hidden"> · vs nasional</span></th>
+              <th className={thClass("end", "hidden sm:table-cell")}>vs nasional</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((r) => {
               const price = r.price
               const missing = price == null
-              const diff = missing || average == null || average <= 0 ? null : ((price - average) / average) * 100
+              const comparison = nationalComparison(price, average)
+              const selected = r.regionCode === selectedCode
               return (
+                <Fragment key={r.regionCode}>
                 <tr
-                  key={r.regionCode}
                   tabIndex={0}
-                  aria-selected={r.regionCode === selectedCode}
+                  aria-selected={selected}
                   onClick={() => onSelect(r.regionCode)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -105,21 +142,33 @@ export function PriceTable({
                   }}
                   className={cn(
                     rowActionClass,
-                    r.regionCode === selectedCode && selectedRowClass,
+                    selected && selectedRowClass,
                   )}
                 >
                   <td className={tdClass("start", "font-medium")}>{r.name}</td>
                   <td className={tdClass("end", "font-semibold")}>
                     {missing ? "Tidak ada data" : formatPrice(price, unit)}
+                    {comparison != null ? (
+                      <span className="relative block text-xs sm:hidden">
+                        <span className="sr-only">vs nasional </span>
+                        <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
+                      </span>
+                    ) : null}
                   </td>
-                  <td className={tdClass("end")}>
-                    {diff == null ? (
+                  <td className={tdClass("end", "hidden sm:table-cell")}>
+                    {comparison == null ? (
                       <span className="text-slate">—</span>
                     ) : (
-                      <Delta direction={trendDirection(diff)}>{formatPct(diff)}</Delta>
+                      <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
                     )}
                   </td>
                 </tr>
+                {selected && selectedDetail != null ? (
+                  <tr className={selectedDetailRowClass}>
+                    <td colSpan={3} className={tdClass("start", "pt-0")}>{selectedDetail}</td>
+                  </tr>
+                ) : null}
+                </Fragment>
               )
             })}
           </tbody>

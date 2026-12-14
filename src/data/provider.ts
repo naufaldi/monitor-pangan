@@ -98,6 +98,11 @@ function usesLivePrices(date: string): boolean {
   return isFreshDate(date) || (SNAPSHOT_META.pricesLive && SNAPSHOT_META.liveDates.includes(date))
 }
 
+/** Official PIHPS prices for this date, the same rule the header badge uses. Sample fill is not official. */
+export function isOfficialSurveyDate(date: string): boolean {
+  return usesLivePrices(date)
+}
+
 /** Metadata alone does not load prices. Partial observed coverage counts as loaded. */
 export function isSnapshotLoaded(date: string, commodityId?: string): boolean {
   const commodities = commodityId == null

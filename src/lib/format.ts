@@ -62,6 +62,23 @@ export function formatSeriesDate(iso: string, resolution: TrendResolution): stri
   }
 }
 
+/**
+ * Compact observed period: "8–16 Sep 2026", "8 Agu – 16 Sep 2026",
+ * "Apr 2017 – Sep 2026" for monthly buckets. Never widens the endpoints.
+ */
+export function formatSeriesRange(from: string, to: string, resolution: TrendResolution): string {
+  if (from === to) return formatSeriesDate(to, resolution)
+  const [fy, fm, fd] = from.split("-").map(Number)
+  const [ty, tm] = to.split("-").map(Number)
+  if (resolution === "month") {
+    if (fy === ty && fm != null) return `${MONTHS[fm - 1] ?? fm} – ${formatMonthYear(to)}`
+    return `${formatMonthYear(from)} – ${formatMonthYear(to)}`
+  }
+  if (fy === ty && fm === tm) return `${fd}–${formatDateShort(to)}`
+  if (fy === ty && fm != null) return `${fd} ${MONTHS[fm - 1] ?? fm} – ${formatDateShort(to)}`
+  return `${formatDateShort(from)} – ${formatDateShort(to)}`
+}
+
 /** Format a YYYY-MM-DD date as "Sep 2026" for long-range axes. */
 export function formatMonthYear(iso: string): string {
   const [y, m] = iso.split("-").map(Number)

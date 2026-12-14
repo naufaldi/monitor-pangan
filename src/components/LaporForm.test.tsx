@@ -193,3 +193,130 @@ it.effect("FileInput keeps uncontrolled callers working and allows removal and s
   find(picker, "input").props.onChange({ target: { files: [file], value: "fakepath" } })
   assert.strictEqual(selected, file)
 }))
+
+it.effect("groups the typed price as Rp 100.000 and still submits the plain number 100000", () =>
+  Effect.gen(function* () {
+    setup()
+    find(render(), FieldInput).props.onChange({ target: { value: "", selectionStart: 0 }, nativeEvent: { inputType: "deleteContentBackward" } })
+    for (const key of "100000") {
+      const shown = find(render(), FieldInput).props.value as string
+      find(render(), FieldInput).props.onChange({ target: { value: shown + key, selectionStart: shown.length + 1 }, nativeEvent: { inputType: "insertText" } })
+    }
+    const tree = render()
+    assert.strictEqual(find(tree, FieldInput).props.value, "100.000")
+    assert.strictEqual(find(tree, FieldInput).props.inputMode, "numeric")
+    submit(tree)
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 100000)
+    assert.strictEqual(typeof transport.sent[0]?.price, "number")
+    assert.notInclude(JSON.stringify(transport.sent[0]), "100.000")
+  }),
+)
+
+function editPrice(value: string, selectionStart: number, inputType: string) {
+  find(render(), FieldInput).props.onChange({ target: { value, selectionStart }, nativeEvent: { inputType } })
+}
+
+function keyDown(key: string, selectionStart: number, selectionEnd: number) {
+  const value = find(render(), FieldInput).props.value as string
+  const event = { key, prevented: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, currentTarget: { value, selectionStart, selectionEnd }, preventDefault: () => { event.prevented = true } }
+  return event
+}
+
+function typePrice(keys: string) {
+  for (const key of keys) {
+    const shown = find(render(), FieldInput).props.value as string
+    editPrice(shown + key, shown.length + 1, "insertText")
+  }
+}
+
+it.effect("a typed 12.50 stays as typed, shows the whole-rupiah error and sends nothing", () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("12.50")
+    assert.strictEqual(find(render(), FieldInput).props.value, "12.50")
+    find(render(), FieldInput).props.onBlur()
+    assert.strictEqual(find(render(), FieldInput).props.error, "Masukkan rupiah tanpa desimal, misalnya 12.500.")
+    vi.stubGlobal("document", { getElementById: () => null })
+    submit(render())
+    vi.unstubAllGlobals()
+    yield* settle()
+    assert.strictEqual(transport.sent.length, 0)
+  }),
+)
+
+it.effect("Backspace on a selected separator in 10.000 keeps every digit and submits 10000", () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("10000")
+    assert.strictEqual(find(render(), FieldInput).props.value, "10.000")
+    find(render(), FieldInput).props.onKeyDown(keyDown("Backspace", 2, 3))
+    editPrice("10000", 2, "deleteContentBackward")
+    assert.strictEqual(find(render(), FieldInput).props.value, "10.000")
+    submit(render())
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 10000)
+  }),
+)
+
+it.effect("pasting 5 before the last digit of 10.000 gives 100.050 and submits 100050", () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("10000")
+    editPrice("10.0050", 6, "insertFromPaste")
+    assert.strictEqual(find(render(), FieldInput).props.value, "100.050")
+    find(render(), FieldInput).props.onBlur()
+    assert.strictEqual(find(render(), FieldInput).props.error, undefined)
+    submit(render())
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 100050)
+    assert.strictEqual(typeof transport.sent[0]?.price, "number")
+  }),
+)
+
+for (const inputType of ["deleteContentBackward", "deleteContentForward"]) it.effect(`a selected dot deleted with no keydown (${inputType}) keeps 10.000 and submits 10000`, () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("10000")
+    editPrice("10000", 2, inputType)
+    assert.strictEqual(find(render(), FieldInput).props.value, "10.000")
+    submit(render())
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 10000)
+  }),
+)
+
+for (const [inputType, caret] of [["deleteContentBackward", 3], ["deleteContentForward", 2]] as const) it.effect(`Tab away and back, then delete a selected dot with no keydown (${inputType}): keeps 10.000 and submits 10000`, () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("10000")
+    // Caret beside the dot, Tab away (keydown here, keyup lands on the next control), come back.
+    find(render(), FieldInput).props.onKeyDown(keyDown("Tab", caret, caret))
+    find(render(), FieldInput).props.onBlur()
+    editPrice("10000", 2, inputType)
+    assert.strictEqual(find(render(), FieldInput).props.value, "10.000")
+    submit(render())
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 10000)
+  }),
+)
+
+for (const [key, caret] of [["Backspace", 3], ["Delete", 2]] as const) it.effect(`${key} pressed with the caret beside the dot removes the digit across it and submits 1000`, () =>
+  Effect.gen(function* () {
+    setup()
+    editPrice("", 0, "deleteContentBackward")
+    typePrice("10000")
+    const event = keyDown(key, caret, caret)
+    find(render(), FieldInput).props.onKeyDown(event)
+    assert.isTrue(event.prevented)
+    assert.strictEqual(find(render(), FieldInput).props.value, "1.000")
+    submit(render())
+    yield* settle()
+    assert.strictEqual(transport.sent[0]?.price, 1000)
+  }),
+)
