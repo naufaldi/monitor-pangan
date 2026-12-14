@@ -8,7 +8,10 @@ export type PricedPoint = {
 
 export type ChartStrip = {
   kind: "empty" | "single" | "range"
+  /** First and latest observed points of the window, and how many real points it holds. */
+  awal: PricedPoint | null
   sekarang: PricedPoint | null
+  observasi: number
   delta: { pct: number; rp: number; direction: TrendDirection } | null
   termurah: PricedPoint | null
   termahal: PricedPoint | null
@@ -38,7 +41,9 @@ export function chartStrip(points: TrendPoint[]): ChartStrip {
   if (real.length === 0) {
     return {
       kind: "empty",
+      awal: null,
       sekarang: null,
+      observasi: 0,
       delta: null,
       termurah: null,
       termahal: null,
@@ -48,7 +53,9 @@ export function chartStrip(points: TrendPoint[]): ChartStrip {
   if (real.length === 1) {
     return {
       kind: "single",
+      awal: sekarang,
       sekarang,
+      observasi: 1,
       delta: null,
       termurah: null,
       termahal: null,
@@ -65,7 +72,9 @@ export function chartStrip(points: TrendPoint[]): ChartStrip {
   const pct = (rp / first.price) * 100
   return {
     kind: "range",
+    awal: first,
     sekarang,
+    observasi: real.length,
     delta: { pct, rp, direction: trendDirection(pct) },
     termurah,
     termahal,

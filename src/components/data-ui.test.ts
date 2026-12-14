@@ -83,13 +83,24 @@ it.effect("keeps the known province price but omits comparisons without a usable
   }),
 )
 
-it.effect("uses Indonesian percentages and the same decorative direction glyphs in tables and highlights", () =>
+it.effect("compares provinces with the national mean in Indonesian percentages and no trend glyphs", () =>
   Effect.sync(() => {
     const table = renderPrices([
       { regionCode: "11", name: "Aceh", price: 11000 },
       { regionCode: "12", name: "Sumatera Utara", price: 9000 },
       { regionCode: "13", name: "Sumatera Barat", price: 10000 },
     ], 10000)
+    const text = visibleText(table)
+    assert.include(text, "Aceh Rp 11.000/kg vs nasional +10,0%")
+    assert.include(text, "Sumatera Utara Rp 9.000/kg vs nasional -10,0%")
+    assert.include(text, "Sumatera Barat Rp 10.000/kg vs nasional 0,0%")
+    for (const glyph of ["▲", "▼", "•"]) assert.notInclude(text, glyph)
+    assert.notInclude(text, "10.0%")
+  }),
+)
+
+it.effect("uses Indonesian percentages and the same decorative direction glyphs in highlights", () =>
+  Effect.sync(() => {
     const highlights = renderToStaticMarkup(createElement(ChartHighlights, {
       highlights: chartHighlights([
         { date: "2026-10-21", price: 10000 },
@@ -100,7 +111,7 @@ it.effect("uses Indonesian percentages and the same decorative direction glyphs 
       unit: "kg",
       resolution: "day",
     }))
-    for (const html of [table, highlights]) {
+    for (const html of [highlights]) {
       const text = visibleText(html)
       assert.include(text, "▲ +10,0%")
       assert.include(text, "▼ -10,0%")

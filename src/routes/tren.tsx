@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { ChartHighlights } from "#/components/ChartHighlights.tsx"
@@ -22,6 +22,8 @@ import { DEFAULT_TIMEFRAME, TIMEFRAMES, timeframeById, windowRange } from "#/lib
 import { parseTrendSearch } from "#/lib/commodity-search.ts"
 import { commodityMovers, resolutionLabel } from "#/lib/movers.ts"
 import { trendCsv } from "#/lib/price-csv.ts"
+import { priceTagCopy } from "#/lib/price-tag.ts"
+import { INITIAL_SETTLE, nextSettle } from "#/lib/settled-change.ts"
 import { formatDateShort, formatPrice, formatSeriesDate } from "#/lib/format.ts"
 import { seoLinks, seoMeta, seoScripts } from "#/seo.ts"
 import { Button, FieldSelect, PageHeader, PageShell, SegmentedControl, StickyToolbar, StatusMessage, cn, controlFeedback, focusRing, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
@@ -78,6 +80,14 @@ function TrenPage() {
       ? limitedProvinceCopy(province.name)
       : null
 
+  const commodity = COMMODITIES.find((c) => c.id === commodityId) ?? null
+  const tagHeading = `${commodity?.name ?? commodityId} · ${province?.name ?? "Nasional"}`
+  const settledKey = series != null ? `${commodityId}|${regionCode ?? ""}|${timeframe}` : null
+  const [settle, setSettle] = useState(INITIAL_SETTLE)
+  const nextSettleState = nextSettle(settle, settledKey)
+  if (nextSettleState !== settle) setSettle(nextSettleState)
+  const announcement = series == null ? "" : priceTagCopy(strip, series.unit, series.range.resolution, tagHeading)?.announcement ?? ""
+
   const moverRange = `${formatDateShort(from)} – ${formatDateShort(to)}`
   const movers = useMemo(() => commodityMovers(COMMODITIES, regionCode,
     { from, to, resolution: chip.resolution }, provider.trend), [regionCode, from, to, chip.resolution, rev])
@@ -123,13 +133,14 @@ function TrenPage() {
           />
           {dataSpan !== "" ? (
             <span className="tabular-nums text-xs text-slate" aria-label="Rentang data tersedia">
-              Data: {dataSpan}
+              Arsip: {dataSpan}
             </span>
           ) : null}
         </div>
         <CsvButton file={csvFile} />
       </StickyToolbar>
 
+      <p className="sr-only" aria-live="polite">{announcement}</p>
       {request.status === "loading" ? (
         <StatusMessage tone="loading" title="Memuat tren…">Mengambil seluruh harga PIHPS untuk rentang ini.</StatusMessage>
       ) : request.status === "error" ? (
@@ -143,8 +154,11 @@ function TrenPage() {
       <ChartSummaryStrip
         strip={strip}
         unit={series.unit}
+        commodityId={commodityId}
+        heading={tagHeading}
         limitedCopy={limitedCopy}
         resolution={series.range.resolution}
+        settleKey={settle.animate ? settle.key : null}
       />
       <TrendChart series={series} />
       <ChartHighlights highlights={highlights} unit={series.unit} resolution={series.range.resolution} />

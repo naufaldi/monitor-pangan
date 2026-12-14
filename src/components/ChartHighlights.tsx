@@ -25,12 +25,28 @@ function MoveBody({ move, unit, resolution }: { move: ChartMove; unit: PriceUnit
   )
 }
 
-/** Three highlight cards: biggest up, biggest down, last change. */
+/** Names the interval between the two latest points, so it is not read as the whole window. */
+export function latestMoveTitle(resolution: TrendResolution): string {
+  switch (resolution) {
+    case "day":
+      return "Dua observasi terakhir"
+    case "week":
+      return "Dua minggu terakhir"
+    case "month":
+      return "Dua bulan terakhir"
+    default: {
+      const _exhaustive: never = resolution
+      return _exhaustive
+    }
+  }
+}
+
+/** Three highlight cards: biggest up, biggest down, change between the two latest points. */
 export function ChartHighlights({ highlights, unit, resolution }: ChartHighlightsProps) {
   const cards: Array<{ title: string; move: ChartMove | null; empty: string }> = [
     { title: "Naik terbesar", move: highlights.naikTerbesar, empty: "Tidak ada kenaikan di rentang ini." },
     { title: "Turun terbesar", move: highlights.turunTerbesar, empty: "Tidak ada penurunan di rentang ini." },
-    { title: "Terakhir", move: highlights.terakhir, empty: "Belum ada pergerakan." },
+    { title: latestMoveTitle(resolution), move: highlights.terakhir, empty: "Belum ada pergerakan." },
   ]
   return (
     <section aria-label="Sorotan pergerakan" className="grid gap-3 sm:grid-cols-3">

@@ -11,6 +11,7 @@ import { SAVED_COPY, SubmitBodySchema, reportFieldErrors, type Outlet, type Repo
 import { isDefiniteReject, retryBody, type ReportAttempt } from "#/data/laporan-retry.ts"
 import { placeByCode } from "#/data/places.ts"
 import { formatPrice, formatRupiahAmount, parseRupiahInput } from "#/lib/format.ts"
+import { deleteDigitAcrossSeparator, editRupiahInput } from "#/lib/rupiah-input.ts"
 import { downscaleToJpeg } from "#/lib/photo.ts"
 import { receiptLink } from "#/data/receipt.ts"
 import { browserTurnstileLoader, mountTurnstile, type TurnstileState, type TurnstileWidget } from "#/lib/turnstile.ts"
@@ -75,6 +76,13 @@ export function LaporForm() {
   const [commodityId, setCommodityId] = useState(COMMODITIES[0]?.id ?? "beras")
   const [outlet, setOutlet] = useState<Outlet>("pasar")
   const [priceText, setPriceText] = useState("")
+  // Where the caret belongs after the field regroups digits; applied once the new text is rendered.
+  const priceCaret = useRef<{ input: HTMLInputElement; at: number } | null>(null)
+  useEffect(() => {
+    const pending = priceCaret.current
+    priceCaret.current = null
+    if (pending != null && document.activeElement === pending.input) pending.input.setSelectionRange(pending.at, pending.at)
+  }, [priceText])
   const price = parseRupiahInput(priceText)
   const malformedPrice = price == null && priceText.trim() !== ""
   const [placeCode, setPlaceCode] = useState("")
@@ -339,7 +347,27 @@ export function LaporForm() {
         autoComplete="off"
         value={priceText}
         onChange={(event) => {
-          setPriceText(event.target.value)
+          const input = event.target
+          const inputType = (event.nativeEvent as InputEvent | undefined)?.inputType
+          const edit = editRupiahInput(priceText, input.value, input.selectionStart ?? null, inputType)
+          if (typeof input.setSelectionRange === "function") {
+            if (edit.text === priceText) {
+              input.value = edit.text
+              input.setSelectionRange(edit.caret, edit.caret)
+            } else priceCaret.current = { input, at: edit.caret }
+          }
+          setPriceText(edit.text)
+          clearFieldError("price")
+        }}
+        onKeyDown={(event) => {
+          if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          const input = event.currentTarget
+          if (input.selectionStart == null || input.selectionStart !== input.selectionEnd) return
+          const edit = deleteDigitAcrossSeparator(input.value, input.selectionStart, event.key === "Backspace" ? "backward" : "forward")
+          if (edit == null) return
+          event.preventDefault()
+          if (typeof input.setSelectionRange === "function") priceCaret.current = { input, at: edit.caret }
+          setPriceText(edit.text)
           clearFieldError("price")
         }}
         onBlur={() => {

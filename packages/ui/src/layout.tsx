@@ -11,8 +11,11 @@ export const stickyToolbarClass =
 /** Small label above a value or a card body. */
 export const eyebrowClass = "text-xs font-semibold text-slate"
 
+/** Non-interactive content attached to a selected row, e.g. its detail row. Same surface, no hover. */
+export const selectedDetailRowClass = "bg-selected shadow-[inset_3px_0_0_var(--color-ink)]"
+
 /** Selected list or table row. Neutral, never a data color. */
-export const selectedRowClass = "bg-selected shadow-[inset_3px_0_0_var(--color-ink)] hover:bg-hairline active:bg-ink/15"
+export const selectedRowClass = `${selectedDetailRowClass} hover:bg-hairline active:bg-ink/15`
 
 export const rowActionClass = cn(
   "cursor-pointer hover:bg-muted active:bg-selected transition-[background-color] duration-120 ease-control motion-reduce:transition-none",

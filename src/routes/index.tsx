@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router"
+import { Effect } from "effect"
 import { Button, PageHeader, PageShell, StickyToolbar, StatusMessage, buttonClass } from "@monitor-pangan/ui"
 
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
@@ -8,15 +9,18 @@ import { DatePicker } from "#/components/DatePicker.tsx"
 import { MapView } from "#/components/MapView.tsx"
 import { PriceTable } from "#/components/PriceTable.tsx"
 import { ProvincePanel } from "#/components/ProvincePanel.tsx"
+import { SelectedProvinceSummary } from "#/components/SelectedProvinceSummary.tsx"
 import { SnapshotCoverage } from "#/components/PriceFreshness.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { fetchSnapshot } from "#/data/api-client.ts"
 import { usePriceRequest } from "#/data/price-request.ts"
-import { isSnapshotLoaded, latestLiveDate, provider, type Snapshot } from "#/data/provider.ts"
+import { isOfficialSurveyDate, isSnapshotLoaded, latestLiveDate, provider, type Snapshot } from "#/data/provider.ts"
 import { usePageSourceNote, useVintage } from "#/data/vintage.tsx"
 import { homeSelectedDate, parseHomeSearch } from "#/lib/commodity-search.ts"
 import { formatDateLong } from "#/lib/format.ts"
 import { snapshotCsv } from "#/lib/price-csv.ts"
+import { previousSurveyDate, surveyChange, type PreviousSnapshot } from "#/lib/previous-survey.ts"
+import { INITIAL_SETTLE, nextSettle } from "#/lib/settled-change.ts"
 import { seoLinks, seoMeta, seoScripts } from "#/seo.ts"
 
 export const Route = createFileRoute("/")({
@@ -48,7 +52,7 @@ function HomePage() {
   const commodityId = search.komoditas ?? COMMODITIES[0]?.id ?? ""
   const selectedCode = search.provinsi ?? null
   const setSelectedCode = (code: string | null) => {
-    void navigate({ search: (previous) => ({ ...previous, provinsi: code ?? undefined }) })
+    void navigate({ search: (previous) => ({ ...previous, provinsi: code ?? undefined }), resetScroll: false })
   }
 
   const setCommodityId = (id: string) => {
@@ -61,6 +65,7 @@ function HomePage() {
   )
   const load = useCallback(() => fetchSnapshot(date, commodityId), [date, commodityId])
   const { request, retry } = usePriceRequest(`${date}:${commodityId}:${rev}`, cached, load)
+  const previous = usePreviousSnapshot(previousSurveyDate(dates, date), commodityId, rev)
 
   return (
     <PageShell>
@@ -93,7 +98,7 @@ function HomePage() {
       ) : request.data.pricedCount === 0 ? (
         <StatusMessage tone="empty" title="Tidak ada data">Survei PIHPS tidak memuat harga untuk tanggal dan komoditas ini.</StatusMessage>
       ) : (
-        <HomeSnapshot snapshotKey={request.key} snapshot={request.data} provinces={provinces} selectedCode={selectedCode} onSelect={setSelectedCode} />
+        <HomeSnapshot snapshotKey={request.key} snapshot={request.data} previous={previous} provinces={provinces} selectedCode={selectedCode} onSelect={setSelectedCode} />
       )}
 
       <footer className="pb-6 text-xs text-slate">
@@ -104,9 +109,43 @@ function HomePage() {
   )
 }
 
-function HomeSnapshot({ snapshotKey, snapshot, provinces, selectedCode, onSelect }: {
+/**
+ * The previous survey loads on its own request through the same cache and API path as the current one.
+ * The current map never waits for it; a stale or failed answer only ever affects the comparison line.
+ */
+function usePreviousSnapshot(prevDate: string | null, commodityId: string, rev: number): PreviousSnapshot {
+  const cached = useMemo(
+    () => prevDate == null
+      ? { snapshot: null }
+      : isSnapshotLoaded(prevDate, commodityId) ? { snapshot: provider.snapshot(prevDate, commodityId) } : null,
+    [prevDate, commodityId, rev],
+  )
+  const load = useCallback(
+    () => prevDate == null
+      ? Effect.succeed({ snapshot: null })
+      : fetchSnapshot(prevDate, commodityId).pipe(Effect.map((snapshot): { snapshot: Snapshot | null } => ({ snapshot }))),
+    [prevDate, commodityId],
+  )
+  const { request } = usePriceRequest<{ snapshot: Snapshot | null }>(`previous:${prevDate ?? "none"}:${commodityId}:${rev}`, cached, load)
+  if (prevDate == null) return { status: "none" }
+  switch (request.status) {
+    case "ready":
+      return request.data.snapshot == null ? { status: "none" } : { status: "ready", snapshot: request.data.snapshot }
+    case "loading":
+      return { status: "loading", date: prevDate }
+    case "error":
+      return { status: "error", date: prevDate }
+    default: {
+      const _exhaustive: never = request
+      return _exhaustive
+    }
+  }
+}
+
+function HomeSnapshot({ snapshotKey, snapshot, previous, provinces, selectedCode, onSelect }: {
   snapshotKey: string
   snapshot: Snapshot
+  previous: PreviousSnapshot
   provinces: { code: string; name: string }[]
   selectedCode: string | null
   onSelect: (code: string | null) => void
@@ -116,29 +155,63 @@ function HomeSnapshot({ snapshotKey, snapshot, provinces, selectedCode, onSelect
   const prices = snapshot.rows.flatMap((row) => row.price == null ? [] : [row.price])
   const min = prices.length > 0 ? Math.min(...prices) : null
   const max = prices.length > 0 ? Math.max(...prices) : null
+  const [source, setSource] = useState<"map" | "table" | null>(null)
+  const select = (from: "map" | "table") => (code: string) => {
+    setSource(from)
+    onSelect(code)
+  }
+  const trendLink = (className: string) => (
+    <Link to="/tren" search={{ komoditas: snapshot.commodity.id, ...(selectedCode == null ? {} : { provinsi: selectedCode }) }} className={buttonClass("rect", false, className)}>Lihat tren {selected?.name ?? "nasional"}</Link>
+  )
+  const change = surveyChange(snapshot, selectedCode, previous, isOfficialSurveyDate)
+  const settledKey = change.kind === "pair" ? `${snapshot.date}|${snapshot.commodity.id}|${selectedCode ?? ""}` : null
+  const [settle, setSettle] = useState(INITIAL_SETTLE)
+  const nextSettleState = nextSettle(settle, settledKey)
+  if (nextSettleState !== settle) setSettle(nextSettleState)
+  // One trend link per selection in the accessibility tree: the compact summary beside the trigger owns it,
+  // and the tag keeps it only where that summary is not shown (no selection, or a map tap at lg and up).
+  const panelAction = selected == null
+    ? trendLink("mt-3")
+    : source === "map" ? trendLink("mt-3 hidden lg:inline-flex") : null
+  const summary = selected == null ? null : (
+    <SelectedProvinceSummary
+      provinceName={selected.name}
+      price={selectedPrice}
+      average={snapshot.nationalAvg}
+      unit={snapshot.commodity.unit}
+      date={snapshot.date}
+      action={trendLink("")}
+    />
+  )
   return <>
         <SnapshotCoverage pricedCount={snapshot.pricedCount} total={snapshot.rows.length} date={snapshot.date} />
         <div className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+          <div className="lg:col-start-3 lg:row-start-1">
+            <ProvincePanel
+              action={panelAction}
+              commodityId={snapshot.commodity.id}
+              commodityName={snapshot.commodity.name}
+              provinceName={selected?.name ?? null}
+              price={selectedPrice}
+              average={snapshot.nationalAvg}
+              min={min}
+              max={max}
+              unit={snapshot.commodity.unit}
+              date={snapshot.date}
+              change={change}
+              settleKey={settle.animate ? settle.key : null}
+            />
+          </div>
+          <div className="lg:col-span-2 lg:col-start-1 lg:row-start-1">
             <MapView
               snapshotKey={snapshotKey}
               prices={snapshot.rows}
               average={snapshot.nationalAvg}
               selectedCode={selectedCode}
-              onSelect={onSelect}
+              onSelect={select("map")}
+              readout={source === "map" ? summary : null}
             />
           </div>
-          <ProvincePanel
-            action={<Link to="/tren" search={{ komoditas: snapshot.commodity.id, ...(selectedCode == null ? {} : { provinsi: selectedCode }) }} className={buttonClass("rect", false, "mt-4 self-center")}>Lihat tren {selected?.name ?? "nasional"}</Link>}
-            commodityName={snapshot.commodity.name}
-            provinceName={selected?.name ?? null}
-            price={selectedPrice}
-            average={snapshot.nationalAvg}
-            min={min}
-            max={max}
-            unit={snapshot.commodity.unit}
-            date={snapshot.date}
-          />
         </div>
 
         <PriceTable
@@ -151,7 +224,8 @@ function HomeSnapshot({ snapshotKey, snapshot, provinces, selectedCode, onSelect
           unit={snapshot.commodity.unit}
           average={snapshot.nationalAvg}
           selectedCode={selectedCode}
-          onSelect={onSelect}
+          onSelect={select("table")}
+          selectedDetail={source === "map" ? null : summary}
         />
   </>
 }

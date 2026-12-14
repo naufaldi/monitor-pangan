@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { GeoJSON, MapContainer, TileLayer } from "react-leaflet"
 import type { Layer, Path } from "leaflet"
 import "leaflet/dist/leaflet.css"
@@ -13,6 +13,8 @@ type MapViewProps = {
   average: number | null
   selectedCode: string | null
   onSelect: (code: string) => void
+  /** Compact result for a map tap, under the map where the beside-map panel is not visible (below lg). */
+  readout?: ReactNode
 }
 
 /** Province choropleth colored by price vs the national average. */
@@ -22,10 +24,21 @@ export function MapView({
   average,
   selectedCode,
   onSelect,
+  readout,
 }: MapViewProps) {
   const byCode = new Map(prices.map((r) => [r.regionCode, r.price]))
   const selectedRef = useRef(selectedCode)
   selectedRef.current = selectedCode
+
+  const readoutRef = useRef<HTMLDivElement>(null)
+  const hasReadout = readout != null
+  useEffect(() => {
+    // A tapped province's result sits under the map; nudge the page only as far as needed to show it.
+    const el = readoutRef.current
+    if (el == null || el.offsetParent == null) return
+    const rect = el.getBoundingClientRect()
+    if (rect.bottom > window.innerHeight) el.scrollIntoView({ block: "nearest" })
+  }, [selectedCode, hasReadout])
 
   return (
     <div className={cardClass("none", "overflow-hidden")}>
@@ -80,6 +93,7 @@ export function MapView({
           }}
         />
       </MapContainer>
+      {readout != null ? <div ref={readoutRef} className="border-t border-hairline px-4 py-3 lg:hidden">{readout}</div> : null}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-hairline px-4 py-2 text-xs text-slate">
         {average != null && average > 0 && PRICE_BANDS.map((band) => (
           <li key={band.label} className="flex items-center gap-1.5">

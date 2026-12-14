@@ -76,9 +76,24 @@ Use these together for summaries with a label, value, and optional hint. Use a t
 
 See [ChartSummaryStrip.tsx](../../src/components/ChartSummaryStrip.tsx) for four columns.
 
+## PriceTag
+
+Use for the one headline price of a selection: the latest observed price per unit, its change across the observed window, and when it was observed. Use `StatList` for several equal facts and a table for row comparisons. Pass the amount without the unit; the tag sets the unit smaller beside it. `change` takes a `Delta` whose text names the direction in words; omit it when there is no honest comparison (one observation, loading, error). `meta` names the actual observed period and count, never the requested window. `art` is decorative and hidden from assistive technology; omit it when a commodity has no drawing. `stub` holds secondary facts such as extremes behind a perforation. The component has no variants.
+
+```tsx
+// Correct, excerpt from ChartSummaryStrip.tsx
+<PriceTag aria-label="Ringkasan grafik" label="Bawang Merah · Nasional" amount="Rp 36.850" unit="kg"
+  change={<Delta direction="down">Turun Rp 1.100/kg (-2,9%)</Delta>} meta="8–16 Sep 2026 · 7 tanggal survei" />
+
+// Incorrect: invents a previous price and a period nobody observed
+<PriceTag label="Beras" amount="Rp 16.350" unit="kg" change={<Delta direction="flat">0,0%</Delta>} meta="7 hari terakhir" />
+```
+
 ## Delta
 
 Use for signed price changes in a table or summary. For missing comparisons, render the existing missing-data treatment. `direction` is required and accepts only `up`, `down`, and `flat`. Pass formatted text with its sign or a clear label because the glyph is hidden from assistive technologies. See [delta.tsx](../../packages/ui/src/delta.tsx) for the mapping.
+
+`settle` defaults to `false`. Set it only on a deliberate, resolved selection change, and remount with a new `key` to replay: the glyph alone settles 4px in its direction over `--duration-reveal` with `--ease-reveal`. Up and down only; flat never moves, and reduced motion shows it still. Never on first load, loading, refresh, keyboard traversal or table rows.
 
 ```tsx
 // Correct, from PriceTable.tsx
@@ -93,6 +108,18 @@ Price direction
 ├─ up → ember, ▲
 ├─ down → leaf-deep, ▼
 └─ flat → slate, •
+```
+
+## Comparison
+
+Use for a level against a reference at the same moment, such as a province against the national mean. Use `Delta` only for a change over time. `relation` is required and accepts only `above`, `below`, and `equal`. It uses the map's data colors and never a direction glyph, so it cannot be read as a rise or fall. Pass text that names the reference ("Rp 3.600/kg di atas rata-rata nasional") or sits under a "vs nasional" header. See [comparison.tsx](../../packages/ui/src/comparison.tsx).
+
+```tsx
+// Correct, from ProvincePanel.tsx
+<Comparison relation="above">Rp 3.600/kg di atas rata-rata nasional</Comparison>
+
+// Incorrect: a trend arrow on a spatial comparison reads as a price rise
+<Delta direction="up">+22,0% dibanding nasional</Delta>
 ```
 
 ## Table and cell helpers

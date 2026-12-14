@@ -14,6 +14,7 @@ export {
   navPillClass,
   pageShellClass,
   rowActionClass,
+  selectedDetailRowClass,
   selectedRowClass,
   stickyToolbarClass,
 } from "./layout.tsx"
@@ -21,7 +22,10 @@ export { tableClass, tdClass, thClass } from "./table.ts"
 export type { CellAlign } from "./table.ts"
 export { StatusMessage } from "./status.tsx"
 export type { StatusTone } from "./status.tsx"
-export { Delta, directionGlyph, directionTextClass } from "./delta.tsx"
+export { Delta, directionGlyph, directionTextClass, settleGlyphClass } from "./delta.tsx"
+export { PriceTag } from "./price-tag.tsx"
+export { Comparison, relationTextClass } from "./comparison.tsx"
+export type { Relation } from "./comparison.tsx"
 export type { Direction } from "./delta.tsx"
 export { Panel } from "./panel.tsx"
 export { Stat, StatList } from "./stat.tsx"
