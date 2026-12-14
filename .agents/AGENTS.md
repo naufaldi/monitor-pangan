@@ -2,6 +2,13 @@
 
 This is the Monitor Pangan repo. Base branch is `main`. Use `pnpm` from the repo root.
 
+## Agent workflow (every task)
+
+- Load the `faldi-mode` skill before starting any task, however small, and follow it through investigation, implementation, verification, review, and delivery. Take its shortest path for trivial changes instead of skipping it. Load `faldi-verify` before verifying. Reload `faldi-mode` after context compaction or when a new task starts in the same thread, and tell any subagent or new thread to load it first.
+- For UI work (components, styling, layout, interaction, animation, user-visible flows), load the Emil skills, starting with `emil-ask-emil` to pick which ones apply and in what order.
+- For component creation, use the official shadcn skill (`shadcn`). If it is not installed, read the upstream skill at https://github.com/shadcn-ui/ui/blob/main/skills/shadcn/SKILL.md (docs: https://ui.shadcn.com/docs/skills) as reference instead. Do not install it, add dependencies, or copy its code without an explicit request. This repo has no `components.json`, so the skill's `shadcn` CLI steps do not apply.
+- shadcn and Emil guidance never overrides the rules below: new components live in `packages/ui`, are exported from `index.ts`, extend existing primitives instead of duplicating them, and are styled only with tokens from `packages/ui/src/tokens.css`.
+
 ## Stack
 
 TanStack Start + TanStack Router + React 19 + Vite 8 + Tailwind 4 + Leaflet, Cloudflare D1 (`db/schema.sql`) via Wrangler. TypeScript 5.8, ESM (`type: module`), `strict: true`.
