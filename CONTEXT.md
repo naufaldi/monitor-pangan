@@ -19,3 +19,9 @@ Glossary. No implementation details.
   pipeline does not exist yet. Never presented as official data.
 - **laporan warga**: one price a reader saw, reviewed before it is public,
   never a PIHPS harga.
+- **HNT (Harga Nasional Tertimbang)**: the SP2KP Kemendag national price of one
+  variant on one date, in rupiah per kilogram. A weighted figure across
+  provinces, not a price in every region and not a "rata-rata nasional".
+- **SP2KP**: Kemendag's consumer-price monitoring of "pasar tradisional dan titik
+  pantau lainnya". Monitor Pangan stores only its national HNT for Tepung Terigu
+  and Kedelai Impor, separately from every PIHPS harga.

@@ -12,6 +12,8 @@ import { handleLaporan, laporanEdgeFromEnv, laporanHttpError } from "./laporan-h
 import { laporanStoreLayer, type PhotoBucket } from "./laporan-store.ts"
 import { handlePriceRequest } from "./price-http.ts"
 import { priceReadStoreLayer } from "./price-store.ts"
+import { handleSp2kpRequest } from "./sp2kp-http.ts"
+import { sp2kpReadStoreLayer } from "./sp2kp-store.ts"
 import { pihpsHealth } from "./pihps-health.ts"
 
 export interface AssetFetcher {
@@ -58,6 +60,7 @@ export const workerLayer = (env: WorkerEnv) =>
   Layer.mergeAll(
     d1PriceStoreLayer(env.DB, defaultFreshEdgeCache()),
     priceReadStoreLayer(env.DB),
+    sp2kpReadStoreLayer(env.DB),
     PihpsHttpLive,
     assetsLayer(env.ASSETS),
     laporanStoreLayer(env.DB, env.PHOTOS),
@@ -101,6 +104,8 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
   if (laporan != null) return laporan
   const prices = yield* handlePriceRequest(request)
   if (prices != null) return prices
+  const sp2kp = yield* handleSp2kpRequest(request)
+  if (sp2kp != null) return sp2kp
   if (url.pathname === "/api/pihps/fresh") {
     if (request.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } })
     const after = url.searchParams.get("after") ?? STATIC_LIVE_THROUGH

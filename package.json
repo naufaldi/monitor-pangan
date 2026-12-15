@@ -35,7 +35,9 @@
     "history:pihps:sync": "node scripts/pihps-history-cli.mjs sync",
     "history:pihps:reconcile": "node scripts/pihps-history-cli.mjs reconcile",
     "history:pihps:status": "node scripts/pihps-history-cli.mjs status",
-    "history:pihps:publish": "node scripts/pihps-history-cli.mjs publish"
+    "history:pihps:publish": "node scripts/pihps-history-cli.mjs publish",
+    "sp2kp:fetch": "node scripts/sp2kp-cli.mjs fetch",
+    "sp2kp:plan": "node scripts/sp2kp-cli.mjs plan"
   },
   "dependencies": {
     "@monitor-pangan/ui": "workspace:*",

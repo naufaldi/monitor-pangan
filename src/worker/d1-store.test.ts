@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { Effect, Fiber, TestClock } from "effect"
 import { assert, it } from "@effect/vitest"
-import { sqliteFixture } from "./sqlite-test.ts"
+import type { DatabaseSync } from "node:sqlite"
+import { V2_NATIONAL_SQL, sqliteFixture } from "./sqlite-test.ts"
 import { PriceStore } from "./ingest.ts"
 import { COMMODITY_ROWS, REGION_ROWS } from "../data/pihps-catalog.ts"
 import { STATIC_LIVE_THROUGH } from "../data/fresh-prices.ts"
@@ -34,6 +35,61 @@ it.effect("splits the D1 schema into complete statements", () =>
     }
   }),
 )
+
+it.effect("creates the national SP2KP tables without a region or a PIHPS reference in both schema entry points", () =>
+  Effect.sync(() => {
+    const statements = migrationStatements()
+    const schema = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8")
+    for (const table of ["sp2kp_national_prices", "sp2kp_national_revisions"]) {
+      const create = statements.find((statement) => statement.startsWith(`CREATE TABLE IF NOT EXISTS ${table}`))
+      assert.ok(create, `${table} is missing from the Worker migration`)
+      assert.ok(!/\bregion_code\b/.test(create), `${table} must not carry a region`)
+      assert.ok(!/REFERENCES\s+(commodities|regions)/.test(create), `${table} must not reference a PIHPS-owned table`)
+      assert.ok(schema.includes(`CREATE TABLE IF NOT EXISTS ${table}`), `${table} is missing from db/schema.sql`)
+    }
+    assert.ok(statements.some((statement) => statement.startsWith("CREATE INDEX IF NOT EXISTS sp2kp_national_prices_latest")))
+  }),
+)
+
+const nationalInsert = (sqlite: DatabaseSync, table: string, price: number | string | null, date = "2026-12-15") =>
+  sqlite.prepare(`INSERT INTO ${table} (date, commodity_id, source_id, revision, price, fetched_at) VALUES (?, 'tepung-terigu', 'sp2kp-hnt', 1, ?, '2026-12-15T10:00:00.000Z')`).run(date, price)
+const refuses = (write: () => unknown, label: string) => {
+  try {
+    write()
+  } catch {
+    return
+  }
+  assert.fail(`${label} was accepted`)
+}
+
+it.effect("the national tables refuse anything but a positive integer price, on a fresh database and on one created before the rule", () => Effect.gen(function* () {
+  const rejected = [0, -1, 1.5, "12724.5", "corrupt", null]
+  const tables = ["sp2kp_national_prices", "sp2kp_national_revisions"]
+  const fresh = yield* sqliteFixture
+  for (const table of tables) {
+    for (const price of rejected) refuses(() => nationalInsert(fresh.sqlite, table, price), `${table} ${price}`)
+    nationalInsert(fresh.sqlite, table, 12727)
+    refuses(() => fresh.sqlite.prepare(`UPDATE ${table} SET price = ?`).run(1.5), `${table} update to 1.5`)
+    assert.strictEqual(fresh.sqlite.prepare(`SELECT typeof(price) AS kind FROM ${table}`).get()?.kind, "integer")
+  }
+
+  // A database written by the previous schema version keeps its valid rows and gains the rule.
+  const legacy = yield* sqliteFixture
+  yield* Effect.sync(() => {
+    legacy.sqlite.exec(`DROP TABLE sp2kp_national_prices; DROP TABLE sp2kp_national_revisions;${V2_NATIONAL_SQL}`)
+    legacy.sqlite.exec("UPDATE schema_version SET version = 2")
+    nationalInsert(legacy.sqlite, "sp2kp_national_prices", 12727, "2026-12-14")
+    nationalInsert(legacy.sqlite, "sp2kp_national_revisions", 12727, "2026-12-14")
+  })
+  // A new binding, so the migration runs again over the older schema.
+  yield* ensureMigrated({ ...legacy.db })
+  assert.strictEqual(legacy.sqlite.prepare(SCHEMA_VERSION_SQL).get()?.version, SCHEMA_VERSION)
+  assert.deepStrictEqual(legacy.sqlite.prepare("SELECT date, price FROM sp2kp_national_prices").all(), [{ date: "2026-12-14", price: 12727 }])
+  assert.deepStrictEqual(legacy.sqlite.prepare("SELECT date, price FROM sp2kp_national_revisions").all(), [{ date: "2026-12-14", price: 12727 }])
+  for (const table of tables) {
+    for (const price of rejected) refuses(() => nationalInsert(legacy.sqlite, table, price), `${table} ${price} after the upgrade`)
+  }
+}))
 
 it.effect("a failed migration is retried before store access", () => Effect.gen(function* () {
   const fixture = yield* sqliteFixture

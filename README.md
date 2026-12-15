@@ -19,6 +19,10 @@ jalur data terpisah.
 - Status pembaruan membedakan observasi harga terakhir, waktu pemeriksaan layanan,
   menunggu publikasi, dan gangguan pembaruan. Cakupan provinsi mengikuti snapshot
   komoditas/tanggal yang dipilih. Data yang hilang tetap kosong, bukan nol.
+- Peta memiliki bagian terpisah "Harga nasional HNT" untuk Tepung Terigu dan
+  Kedelai Impor dari SP2KP Kemendag (Rp/kg, angka nasional tertimbang). Bagian
+  ini bukan peta provinsi PIHPS, bukan harga di setiap pasar, dan memakai
+  tanggal surveinya sendiri. [Batas sumber dan cara impor lokal](docs/operations/sp2kp-hnt.md).
 - Laporan warga dapat dikirim dengan foto opsional dan ditinjau moderator.
   Tautan tanda terima privat menampilkan status menunggu, ditinjau, atau ditolak.
   Simpan tautan tersebut; siapa pun yang memilikinya dapat melihat status.

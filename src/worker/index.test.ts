@@ -26,6 +26,36 @@ it.effect("dispatches new price APIs before the asset shell", () => Effect.gen(f
   assert.deepStrictEqual((yield* json(trend)).national, [{ date: "2018-10-09", price: 10300 }])
 }))
 
+it.effect("serves the national HNT API from its own tables, next to the price APIs", () => Effect.gen(function* () {
+  const db = yield* sqliteFixture
+  const env = environment(db.db)
+  const empty = yield* Effect.promise(() => worker.fetch(new Request("https://example.test/api/sp2kp/national"), env))
+  assert.strictEqual(empty.status, 200)
+  assert.include(empty.headers.get("content-type") ?? "", "application/json")
+  assert.deepStrictEqual(yield* json(empty), {
+    source: "sp2kp-hnt",
+    series: [
+      { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: null, previous: null },
+      { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+    ],
+  })
+  yield* Effect.sync(() => db.sqlite.prepare("INSERT INTO sp2kp_national_prices (date, commodity_id, source_id, price, fetched_at) VALUES ('2026-12-15', 'tepung-terigu', 'sp2kp-hnt', 12727, '2026-12-15T10:00:00.000Z')").run())
+  const response = yield* Effect.promise(() => worker.fetch(new Request("https://example.test/api/sp2kp/national"), env))
+  assert.strictEqual(response.status, 200)
+  assert.strictEqual(response.headers.get("cache-control"), "no-store")
+  assert.deepStrictEqual(yield* json(response), {
+    source: "sp2kp-hnt",
+    series: [
+      { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: { date: "2026-12-15", price: 12727 }, previous: null },
+      { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+    ],
+  })
+  const post = yield* Effect.promise(() => worker.fetch(new Request("https://example.test/api/sp2kp/national", { method: "POST" }), env))
+  assert.strictEqual(post.status, 405)
+  const filtered = yield* Effect.promise(() => worker.fetch(new Request("https://example.test/api/sp2kp/national?commodity=beras"), env))
+  assert.strictEqual(filtered.status, 400)
+}))
+
 it.effect("preserves freshness JSON, HTML injection, admin metadata, citizen APIs and assets", () => Effect.gen(function* () {
   const db = yield* sqliteFixture
   yield* db.price("2026-09-17", "31", 16950)
