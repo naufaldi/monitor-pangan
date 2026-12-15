@@ -130,7 +130,7 @@ export function DayaBeliTable({
               tabIndex={0}
               aria-label="Tabel daya beli per provinsi. Geser ke samping untuk kolom upah dan harga."
             >
-              <table className={cn(tableClass, "min-w-[52rem]")}>
+              <table className={cn(tableClass, "min-w-[34rem] sm:min-w-[52rem]")}>
                 <caption className="sr-only">
                   Daya beli {commodityName} pekerja formal per provinsi, {formatDateShort(priceDate)}
                 </caption>
@@ -170,7 +170,7 @@ export function DayaBeliTable({
                         <tr>
                           <td
                             className={cn(
-                              tdClass("start", "relative sticky left-0 z-10 border-r py-3 whitespace-nowrap"),
+                              tdClass("start", "relative sticky left-0 z-10 min-w-40 max-w-48 border-r py-3 sm:max-w-none sm:whitespace-nowrap"),
                               surface,
                             )}
                           >
@@ -180,7 +180,7 @@ export function DayaBeliTable({
                                 className={cn("absolute inset-y-0 left-0 w-0.5", tierSwatchClass(tier))}
                               />
                             ) : null}
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className={cn("font-medium text-ink", missing && "text-slate")}>{row.name}</span>
                               {row.rank != null ? (
                                 <Badge tone="neutral" className={tierChipClass(tier)} title={tierLabel(tier)}>

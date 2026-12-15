@@ -82,7 +82,11 @@ function DayaBeliPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Daya beli pangan" visuallyHidden />
+      <PageHeader
+        title="Daya Beli"
+        accent="Pangan"
+        description={`Berapa banyak satu bahan pangan bisa dibeli dengan UMP ${UMP_YEAR} sebulan, per provinsi.`}
+      />
       <StickyToolbar className="py-3">
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
@@ -104,6 +108,7 @@ function DayaBeliPage() {
         <>
           <SnapshotCoverage pricedCount={snapshot.pricedCount} total={snapshot.rows.length} date={snapshot.date} />
           <DayaBeliSummary
+            commodityId={commodity.id}
             commodityName={commodity.name}
             unit={commodity.unit}
             priceDate={priceDate}
