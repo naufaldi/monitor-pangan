@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Effect } from "effect"
-import { Button, PageHeader, PageShell, SegmentedControl, StatusMessage, buttonClass } from "@monitor-pangan/ui"
+import { Button, PageHeader, PageShell, SegmentedControl, StatusMessage, StickyToolbar, buttonClass } from "@monitor-pangan/ui"
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
 import { LaporanList } from "#/components/LaporanList.tsx"
 import { LaporanMap } from "#/components/LaporanMap.tsx"
@@ -151,31 +151,36 @@ function LaporanPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Laporan Warga"
-        description="Harga yang dilaporkan warga. Bukan data PIHPS."
+        title="Laporan"
+        accent="Warga"
+        description="Harga yang dilaporkan warga dan sudah ditinjau moderator. Bukan data PIHPS."
         actions={<Link to="/lapor" className={buttonClass("primary", false, "inline-flex items-center")}>Lapor harga</Link>}
       />
-      <SegmentedControl
-        label="Jenis tempat"
-        options={[
-          { value: "pasar", label: outletLabel("pasar") },
-          { value: "ritel", label: outletLabel("ritel") },
-        ] as const}
-        value={outlet}
-        onChange={(next) =>
-          void navigate({ search: (prev) => ({ ...prev, outlet: next === "ritel" ? "ritel" : undefined }) })
-        }
-      />
-      <CommoditySelect
-        commodities={COMMODITIES}
-        value={commodityId ?? ""}
-        allowEmpty
-        onChange={(id) =>
-          void navigate({
-            search: (prev) => ({ ...prev, komoditas: id === "" ? undefined : id }),
-          })
-        }
-      />
+      <StickyToolbar>
+        <SegmentedControl
+          label="Jenis tempat"
+          options={[
+            { value: "pasar", label: outletLabel("pasar") },
+            { value: "ritel", label: outletLabel("ritel") },
+          ] as const}
+          value={outlet}
+          onChange={(next) =>
+            void navigate({ search: (prev) => ({ ...prev, outlet: next === "ritel" ? "ritel" : undefined }) })
+          }
+        />
+        <div className="min-w-52 flex-1">
+          <CommoditySelect
+            commodities={COMMODITIES}
+            value={commodityId ?? ""}
+            allowEmpty
+            onChange={(id) =>
+              void navigate({
+                search: (prev) => ({ ...prev, komoditas: id === "" ? undefined : id }),
+              })
+            }
+          />
+        </div>
+      </StickyToolbar>
       {status === "loading" ? (
         <StatusMessage tone="loading" title="Memuat laporan…" />
       ) : status === "capacity" ? (
@@ -201,19 +206,23 @@ function LaporanPage() {
           {windowEmpty ? (
             <StatusMessage tone="empty" title={EMPTY_WINDOW_COPY}>{NO_PIN_COPY}</StatusMessage>
           ) : (
-            <p className="text-sm text-slate">{NO_PIN_COPY}</p>
+            <p className="-mt-2 text-xs text-slate">{NO_PIN_COPY}</p>
           )}
-          <LaporanProvince
-            rows={provinceRows}
-            commodityId={commodityId}
-            provinceCode={search.provinsi ?? null}
-            onProvince={(code) => void navigate({ search: (prev) => ({ ...prev, provinsi: code === "" ? undefined : code }) })}
-          />
-          <LaporanList rows={listRows} canLoadOlder={more != null && olderStatus === "ready"} onLoadOlder={loadOlder} />
-          {olderStatus === "loading" ? <StatusMessage tone="loading" title="Memuat laporan lebih lama…" /> : null}
-          {olderStatus === "error" ? (
-            <StatusMessage tone="error" title="Laporan lebih lama tidak bisa dimuat." action={<Button onClick={loadOlder}>Coba lagi</Button>} />
-          ) : null}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+            <LaporanProvince
+              rows={provinceRows}
+              commodityId={commodityId}
+              provinceCode={search.provinsi ?? null}
+              onProvince={(code) => void navigate({ search: (prev) => ({ ...prev, provinsi: code === "" ? undefined : code }) })}
+            />
+            <div className="flex min-w-0 flex-col gap-4">
+              <LaporanList rows={listRows} canLoadOlder={more != null && olderStatus === "ready"} onLoadOlder={loadOlder} />
+              {olderStatus === "loading" ? <StatusMessage tone="loading" title="Memuat laporan lebih lama…" /> : null}
+              {olderStatus === "error" ? (
+                <StatusMessage tone="error" title="Laporan lebih lama tidak bisa dimuat." action={<Button onClick={loadOlder}>Coba lagi</Button>} />
+              ) : null}
+            </div>
+          </div>
         </>
       )}
     </PageShell>

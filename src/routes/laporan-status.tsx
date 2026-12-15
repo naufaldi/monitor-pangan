@@ -36,7 +36,9 @@ function ReceiptPage() {
     return () => controller.abort()
   }, [id, fragment, attempt])
   return <PageShell>
-    <PageHeader title="Status laporan privat" description="Hanya status tinjauan. Bukan data PIHPS atau verifikasi resmi." />
-    <ReceiptStatus state={state} retry={retry} />
+    <PageHeader title="Status" accent="laporan" description="Status laporan privat. Hanya status tinjauan, bukan data PIHPS atau verifikasi resmi." />
+    <div className="w-full max-w-xl">
+      <ReceiptStatus state={state} retry={retry} />
+    </div>
   </PageShell>
 }
