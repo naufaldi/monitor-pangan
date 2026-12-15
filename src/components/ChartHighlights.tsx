@@ -41,25 +41,34 @@ export function latestMoveTitle(resolution: TrendResolution): string {
   }
 }
 
-/** Three highlight cards: biggest up, biggest down, change between the two latest points. */
+function HighlightCard({ title, move, empty, unit, resolution }: { title: string; move: ChartMove | null; empty: string; unit: PriceUnit; resolution: TrendResolution }) {
+  return (
+    <article className={cardClass("md")}>
+      <h3 className={eyebrowClass}>{title}</h3>
+      {move == null ? (
+        <StatusMessage tone="empty" title={empty} bare className="mt-1 px-0 py-0" />
+      ) : (
+        <MoveBody move={move} unit={unit} resolution={resolution} />
+      )}
+    </article>
+  )
+}
+
+/** Extremes inside the selected window, kept apart from the move between the two latest points. */
 export function ChartHighlights({ highlights, unit, resolution }: ChartHighlightsProps) {
-  const cards: Array<{ title: string; move: ChartMove | null; empty: string }> = [
-    { title: "Naik terbesar", move: highlights.naikTerbesar, empty: "Tidak ada kenaikan di rentang ini." },
-    { title: "Turun terbesar", move: highlights.turunTerbesar, empty: "Tidak ada penurunan di rentang ini." },
-    { title: latestMoveTitle(resolution), move: highlights.terakhir, empty: "Belum ada pergerakan." },
-  ]
   return (
     <section aria-label="Sorotan pergerakan" className="grid gap-3 sm:grid-cols-3">
-      {cards.map((card) => (
-        <article key={card.title} className={cardClass("md")}>
-          <h3 className={eyebrowClass}>{card.title}</h3>
-          {card.move == null ? (
-            <StatusMessage tone="empty" title={card.empty} bare className="mt-1 px-0 py-0" />
-          ) : (
-            <MoveBody move={card.move} unit={unit} resolution={resolution} />
-          )}
-        </article>
-      ))}
+      <div className="grid content-start gap-2 sm:col-span-2">
+        <h2 className="text-xs font-semibold text-slate">Dalam rentang dipilih</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <HighlightCard title="Naik terbesar" move={highlights.naikTerbesar} empty="Tidak ada kenaikan di rentang ini." unit={unit} resolution={resolution} />
+          <HighlightCard title="Turun terbesar" move={highlights.turunTerbesar} empty="Tidak ada penurunan di rentang ini." unit={unit} resolution={resolution} />
+        </div>
+      </div>
+      <div className="grid content-start gap-2">
+        <h2 className="text-xs font-semibold text-slate">Observasi terakhir</h2>
+        <HighlightCard title={latestMoveTitle(resolution)} move={highlights.terakhir} empty="Belum ada pergerakan." unit={unit} resolution={resolution} />
+      </div>
     </section>
   )
 }

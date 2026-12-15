@@ -1,5 +1,5 @@
-import { Delta, Panel, StatusMessage, cn, eyebrowClass, rowActionClass, selectedRowClass } from "@monitor-pangan/ui"
-import { formatPct, formatPrice, formatSeriesDate } from "#/lib/format.ts"
+import { CommodityArt, Delta, Panel, PriceAmount, StatusMessage, cn, eyebrowClass, rowActionClass, selectedRowClass } from "@monitor-pangan/ui"
+import { formatPct, formatRupiah, formatSeriesDate } from "#/lib/format.ts"
 import type { MoverItem } from "#/lib/movers.ts"
 
 type MoversListProps = {
@@ -14,10 +14,11 @@ type MoversListProps = {
 
 /** Only observed comparisons are ranked; every row names its effective endpoints. */
 export function MoversList({ items, activeId, onSelect, rangeLabel, scopeLabel, aggregationLabel, totalCount }: MoversListProps) {
-  const description = `${scopeLabel} · ${aggregationLabel}. Observasi tersedia dalam rentang dipilih; urut dari perubahan terbesar. ${totalCount - items.length} komoditas belum memiliki dua observasi yang dapat dibandingkan.`
+  const missing = totalCount - items.length
+  const description = `${scopeLabel} · ${aggregationLabel} · ${rangeLabel}. Urut dari perubahan terbesar.${missing > 0 ? ` ${missing} komoditas belum memiliki dua observasi yang dapat dibandingkan.` : ""}`
   if (items.length === 0) {
     return (
-      <Panel title={`Pergerakan ${rangeLabel}`} description={description}>
+      <Panel title="Pergerakan harga" description={description}>
         <StatusMessage tone="empty" title="Cakupan belum cukup" bare>Perlu setidaknya dua observasi untuk menghitung perubahan pada wilayah dan rentang ini.</StatusMessage>
       </Panel>
     )
@@ -38,7 +39,7 @@ export function MoversList({ items, activeId, onSelect, rangeLabel, scopeLabel, 
   if (flat.length > 0) groups.push({ title: "Stabil", rows: flat })
 
   return (
-    <Panel title={`Pergerakan ${rangeLabel}`} description={description}>
+    <Panel title="Pergerakan harga" description={description}>
       {groups.map((group) =>
         group.rows.length === 0 ? null : (
           <div key={group.title} className="border-b border-hairline last:border-b-0">
@@ -60,11 +61,10 @@ export function MoversList({ items, activeId, onSelect, rangeLabel, scopeLabel, 
                         active && selectedRowClass,
                       )}
                     >
-                      <span className="flex flex-col leading-tight">
+                      <CommodityArt commodityId={item.commodityId} className="max-w-14" />
+                      <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
                         <span className="text-sm font-medium">{item.name}</span>
-                        <span className="text-sm text-slate">
-                          {formatPrice(item.lastPrice, item.unit)}
-                        </span>
+                        <PriceAmount amount={formatRupiah(item.lastPrice)} unit={item.unit} size="compact" />
                         <span className="text-xs text-slate">{formatSeriesDate(item.from, item.resolution)} – {formatSeriesDate(item.to, item.resolution)}</span>
                       </span>
                       <Delta direction={item.direction} className="shrink-0 whitespace-nowrap text-sm">
