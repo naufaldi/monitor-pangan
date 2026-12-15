@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Button, Card, Delta, FieldSelect, PageHeader, PageShell, Stat, StatList, StatusMessage, StickyToolbar, buttonClass, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
+import { Button, Card, FieldSelect, PageHeader, PageShell, Stat, StatList, StatusMessage, StickyToolbar, buttonClass } from "@monitor-pangan/ui"
 import { DatePicker } from "#/components/DatePicker.tsx"
-import { SnapshotCoverage } from "#/components/PriceFreshness.tsx"
+import { ProvinceComparison } from "#/components/ProvinceComparison.tsx"
 import { usePriceRequest } from "#/data/price-request.ts"
 import { latestLiveDate, liveSurveyDates, provider } from "#/data/provider.ts"
 import { usePageSourceNote, useVintage } from "#/data/vintage.tsx"
 import { parseOverviewSearch } from "#/lib/commodity-search.ts"
-import { formatDateLong, formatDateShort, formatPct, formatPrice, trendDirection } from "#/lib/format.ts"
+import { formatDateLong, formatDateShort } from "#/lib/format.ts"
 import { cachedOverview, loadProvinceOverview, overviewReader, provinceOverviewRows } from "#/lib/province-overview.ts"
 import { seoLinks, seoMeta, seoScripts } from "#/seo.ts"
 
@@ -65,41 +65,11 @@ function ProvincePage() {
     </StatusMessage> : null}
     {!loading && pricedCount === 0 && failedCount === 0 ? <StatusMessage tone="empty" title="Tidak ada harga provinsi untuk tanggal ini">Provinsi ini tidak disurvei PIHPS, atau sumbernya kosong. Harga nasional tidak menggantikan harga provinsi.</StatusMessage> : null}
 
-    <div className="overflow-x-auto">
-      <table className={tableClass}>
-        <caption className="pb-2 text-left text-sm text-slate">Sepuluh komoditas · {province?.name ?? search.provinsi} · {formatDateLong(date)}. Perbandingan nasional memakai tanggal yang sama.</caption>
-        <thead><tr>
-          <th className={thClass("start")}>Komoditas</th>
-          <th className={thClass("end")}>Harga provinsi</th>
-          <th className={thClass("end")}>Dibanding nasional</th>
-          <th className={thClass("end")}>Perubahan {previousDate == null ? "belum tersedia" : `${formatDateShort(previousDate)} → ${formatDateShort(date)}`}</th>
-          <th className={thClass("start")}>Jelajahi</th>
-        </tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.commodity.id} className="border-t border-hairline">
-          <td className={tdClass("start", "min-w-40")}>
-            <p>{row.commodity.name}</p>
-            {row.current.status === "ready" ? <SnapshotCoverage compact pricedCount={row.current.snapshot.pricedCount} total={row.current.snapshot.rows.length} date={row.current.snapshot.date} /> : null}
-          </td>
-          <td className={tdClass("end")}>
-            {row.price != null ? formatPrice(row.price, row.commodity.unit) : <span>{row.current.status === "loading" ? "Memuat…" : row.current.status === "error" ? "Gagal dimuat" : "Tidak ada data"} · Rp/{row.commodity.unit}</span>}
-          </td>
-          <td className={tdClass("end")}>
-            {row.nationalPct == null ? "Tidak dapat dibandingkan" : <Delta direction={trendDirection(row.nationalPct)}>{formatPct(row.nationalPct)}</Delta>}
-            {row.national != null ? <p className="text-xs text-slate">Nasional {formatPrice(row.national, row.commodity.unit)}</p> : null}
-          </td>
-          <td className={tdClass("end")}>
-            {row.changePct == null ? <span>{row.previous?.status === "loading" ? "Memuat pembanding…" : row.previous?.status === "error" ? "Pembanding gagal dimuat" : "Observasi belum cukup"}</span> : <>
-              <Delta direction={trendDirection(row.changePct)}>{formatPct(row.changePct)}</Delta>
-              <p className="text-xs text-slate">Dari {formatPrice(row.previousPrice!, row.commodity.unit)}</p>
-            </>}
-          </td>
-          <td className={tdClass("start")}><div className="flex gap-2">
-            <Link to="/" search={{ komoditas: row.commodity.id, provinsi: search.provinsi, tanggal: date }} className={buttonClass("rect")}>Peta</Link>
-            <Link to="/tren" search={{ komoditas: row.commodity.id, provinsi: search.provinsi }} className={buttonClass("rect")}>Grafik</Link>
-          </div></td>
-        </tr>)}</tbody>
-      </table>
-    </div>
+    <ProvinceComparison rows={rows} provinceName={province?.name ?? search.provinsi} date={date} previousDate={previousDate}
+      actions={(row) => <>
+        <Link to="/" search={{ komoditas: row.commodity.id, provinsi: search.provinsi, tanggal: date }} className={buttonClass("rect")} aria-label={`Peta ${row.commodity.name}`}>Peta</Link>
+        <Link to="/tren" search={{ komoditas: row.commodity.id, provinsi: search.provinsi }} className={buttonClass("rect")} aria-label={`Grafik ${row.commodity.name}`}>Grafik</Link>
+      </>} />
     <footer className="pb-6 text-xs text-slate">{sourceNote} Perubahan membandingkan dua tanggal survei yang disebutkan, bukan perubahan harga toko.</footer>
   </PageShell>
 }
