@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as Belanja100rbRouteImport } from './routes/belanja-100rb'
 import { Route as DayaBeliRouteImport } from './routes/daya-beli'
 import { Route as KeranjangRouteImport } from './routes/keranjang'
 import { Route as LaporRouteImport } from './routes/lapor'
@@ -27,6 +28,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Belanja100rbRoute = Belanja100rbRouteImport.update({
+  id: '/belanja-100rb',
+  path: '/belanja-100rb',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DayaBeliRoute = DayaBeliRouteImport.update({
@@ -68,6 +74,7 @@ const TrenRoute = TrenRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/belanja-100rb': typeof Belanja100rbRoute
   '/daya-beli': typeof DayaBeliRoute
   '/keranjang': typeof KeranjangRoute
   '/lapor': typeof LaporRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/belanja-100rb': typeof Belanja100rbRoute
   '/daya-beli': typeof DayaBeliRoute
   '/keranjang': typeof KeranjangRoute
   '/lapor': typeof LaporRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/belanja-100rb': typeof Belanja100rbRoute
   '/daya-beli': typeof DayaBeliRoute
   '/keranjang': typeof KeranjangRoute
   '/lapor': typeof LaporRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/belanja-100rb'
     | '/daya-beli'
     | '/keranjang'
     | '/lapor'
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/belanja-100rb'
     | '/daya-beli'
     | '/keranjang'
     | '/lapor'
@@ -126,6 +137,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/belanja-100rb'
     | '/daya-beli'
     | '/keranjang'
     | '/lapor'
@@ -138,6 +150,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  Belanja100rbRoute: typeof Belanja100rbRoute
   DayaBeliRoute: typeof DayaBeliRoute
   KeranjangRoute: typeof KeranjangRoute
   LaporRoute: typeof LaporRoute
@@ -161,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/belanja-100rb': {
+      id: '/belanja-100rb'
+      path: '/belanja-100rb'
+      fullPath: '/belanja-100rb'
+      preLoaderRoute: typeof Belanja100rbRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/daya-beli': {
@@ -218,6 +238,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  Belanja100rbRoute: Belanja100rbRoute,
   DayaBeliRoute: DayaBeliRoute,
   KeranjangRoute: KeranjangRoute,
   LaporRoute: LaporRoute,

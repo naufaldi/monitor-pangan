@@ -40,6 +40,9 @@ export function Navbar() {
       <Link to="/" search={search} {...linkProps} activeOptions={{ exact: true, includeSearch: false }}>
         Peta
       </Link>
+      <Link to="/belanja-100rb" {...linkProps}>
+        Belanja 100rb
+      </Link>
       <Link to="/tren" search={parseTrendSearch(raw as Record<string, unknown>)} {...linkProps}>
         Grafik
       </Link>

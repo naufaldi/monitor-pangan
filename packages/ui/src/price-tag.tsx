@@ -1,6 +1,30 @@
 import type { ReactNode } from "react"
 import { eyebrowClass } from "./layout.tsx"
-import { cn } from "./primitives.tsx"
+import { cardClass, cn } from "./primitives.tsx"
+
+type PriceAmountProps = {
+  amount: string
+  unit?: string
+  size?: "compact" | "board" | "hero"
+}
+
+export function PriceAmount({ amount, unit, size = "board" }: PriceAmountProps) {
+  const currency = amount.match(/^Rp\s*/)?.[0]
+  return (
+    <span className={cn(
+      "inline-flex max-w-full flex-wrap items-baseline justify-center gap-x-1 font-price leading-tight font-bold tabular-nums",
+      size === "compact" && "text-xl",
+      size === "board" && "text-2xl sm:text-[2.1875rem]",
+      size === "hero" && "text-4xl @xl:text-5xl",
+    )}>
+      <span className="min-w-0 wrap-anywhere">
+        {currency && <span className="text-[0.62em]">{currency}</span>}
+        {amount.slice(currency?.length ?? 0)}
+      </span>
+      {unit && <span className="font-sans text-sm text-slate">/{unit}</span>}
+    </span>
+  )
+}
 
 type PriceTagProps = {
   /** Accessible name of the region, e.g. "Ringkasan grafik". */
@@ -33,7 +57,7 @@ export function PriceTag({ label, heading, amount, unit, change, meta, art, stub
   return (
     <section
       aria-label={rest["aria-label"]}
-      className={cn("@container relative rounded-xl border border-hairline bg-paper", className)}
+      className={cardClass("none", cn("@container relative", className), "board")}
     >
       <span
         aria-hidden="true"
@@ -46,7 +70,7 @@ export function PriceTag({ label, heading, amount, unit, change, meta, art, stub
             {art != null ? (
               <div
                 aria-hidden="true"
-                className="grid size-16 shrink-0 place-items-center rounded-lg bg-canvas text-ink @xl:size-20"
+                className="grid w-1/4 max-w-36 shrink-0 place-items-center self-center"
               >
                 {art}
               </div>
@@ -54,10 +78,7 @@ export function PriceTag({ label, heading, amount, unit, change, meta, art, stub
             <div className="min-w-0">
               <div className={eyebrowClass}>{label}</div>
               {heading != null ? <h2 className="text-base font-bold text-ink">{heading}</h2> : null}
-              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1 tabular-nums text-ink">
-                <span className="text-3xl font-black tracking-tight @xl:text-4xl">{amount}</span>
-                <span className="text-base font-bold text-slate">/{unit}</span>
-              </p>
+              <PriceAmount amount={amount} unit={unit} size="hero" />
               {change != null ? <p className="mt-1 text-base">{change}</p> : null}
               {meta != null ? <p className="mt-1 tabular-nums text-xs text-slate">{meta}</p> : null}
             </div>

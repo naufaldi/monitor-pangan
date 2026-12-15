@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router"
 import { Effect } from "effect"
-import { Button, PageHeader, PageShell, StickyToolbar, StatusMessage, buttonClass } from "@monitor-pangan/ui"
+import { Button, PageShell, SectionHeader, StickyToolbar, StatusMessage, buttonClass } from "@monitor-pangan/ui"
 
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
 import { CsvButton } from "#/components/CsvButton.tsx"
 import { DatePicker } from "#/components/DatePicker.tsx"
 import { MapView } from "#/components/MapView.tsx"
+import { MarketBoard } from "#/components/MarketBoard.tsx"
 import { PriceTable } from "#/components/PriceTable.tsx"
 import { ProvincePanel } from "#/components/ProvincePanel.tsx"
 import { SelectedProvinceSummary } from "#/components/SelectedProvinceSummary.tsx"
-import { SnapshotCoverage } from "#/components/PriceFreshness.tsx"
+import { PriceFreshness, SnapshotCoverage } from "#/components/PriceFreshness.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { fetchSnapshot } from "#/data/api-client.ts"
 import { usePriceRequest } from "#/data/price-request.ts"
@@ -56,7 +57,7 @@ function HomePage() {
   }
 
   const setCommodityId = (id: string) => {
-    void navigate({ search: (prev) => ({ ...prev, komoditas: id }) })
+    void navigate({ search: (prev) => ({ ...prev, komoditas: id }), resetScroll: false })
   }
 
   const cached = useMemo(
@@ -65,11 +66,20 @@ function HomePage() {
   )
   const load = useCallback(() => fetchSnapshot(date, commodityId), [date, commodityId])
   const { request, retry } = usePriceRequest(`${date}:${commodityId}:${rev}`, cached, load)
-  const previous = usePreviousSnapshot(previousSurveyDate(dates, date), commodityId, rev)
+  const previousDate = previousSurveyDate(dates, date)
+  const previous = usePreviousSnapshot(previousDate, commodityId, rev)
 
   return (
     <PageShell>
-      <PageHeader title="Peta harga pangan" visuallyHidden />
+      <MarketBoard
+        date={date}
+        previousDate={previousDate}
+        commodityId={commodityId}
+        current={request.status === "ready" ? request.data : null}
+        previous={previous}
+        onSelect={setCommodityId}
+      />
+      <PriceFreshness />
       <StickyToolbar>
         <div className="min-w-52 flex-1">
           <CommoditySelect
@@ -183,49 +193,50 @@ function HomeSnapshot({ snapshotKey, snapshot, previous, provinces, selectedCode
       action={trendLink("")}
     />
   )
-  return <>
-        <SnapshotCoverage pricedCount={snapshot.pricedCount} total={snapshot.rows.length} date={snapshot.date} />
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-start-3 lg:row-start-1">
-            <ProvincePanel
-              action={panelAction}
-              commodityId={snapshot.commodity.id}
-              commodityName={snapshot.commodity.name}
-              provinceName={selected?.name ?? null}
-              price={selectedPrice}
-              average={snapshot.nationalAvg}
-              min={min}
-              max={max}
-              unit={snapshot.commodity.unit}
-              date={snapshot.date}
-              change={change}
-              settleKey={settle.animate ? settle.key : null}
-            />
-          </div>
-          <div className="lg:col-span-2 lg:col-start-1 lg:row-start-1">
-            <MapView
-              snapshotKey={snapshotKey}
-              prices={snapshot.rows}
-              average={snapshot.nationalAvg}
-              selectedCode={selectedCode}
-              onSelect={select("map")}
-              readout={source === "map" ? summary : null}
-            />
-          </div>
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(23rem,35%)]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionHeader title={`Peta harga ${snapshot.commodity.name.toLowerCase()}`} />
+          <SnapshotCoverage compact pricedCount={snapshot.pricedCount} total={snapshot.rows.length} date={snapshot.date} />
         </div>
-
-        <PriceTable
-          commodityName={snapshot.commodity.name}
-          date={snapshot.date}
-          rows={snapshot.rows.map((r) => ({
-            ...r,
-            name: provinces.find((p) => p.code === r.regionCode)?.name ?? r.regionCode,
-          }))}
-          unit={snapshot.commodity.unit}
+        <MapView
+          snapshotKey={snapshotKey}
+          prices={snapshot.rows}
           average={snapshot.nationalAvg}
           selectedCode={selectedCode}
-          onSelect={select("table")}
-          selectedDetail={source === "map" ? null : summary}
+          onSelect={select("map")}
+          readout={source === "map" ? summary : null}
         />
-  </>
+        <ProvincePanel
+          action={panelAction}
+          commodityId={snapshot.commodity.id}
+          commodityName={snapshot.commodity.name}
+          provinceName={selected?.name ?? null}
+          price={selectedPrice}
+          average={snapshot.nationalAvg}
+          min={min}
+          max={max}
+          unit={snapshot.commodity.unit}
+          date={snapshot.date}
+          change={change}
+          settleKey={settle.animate ? settle.key : null}
+        />
+      </div>
+      <PriceTable
+        initialSort="price-asc"
+        commodityName={snapshot.commodity.name}
+        date={snapshot.date}
+        rows={snapshot.rows.map((r) => ({
+          ...r,
+          name: provinces.find((p) => p.code === r.regionCode)?.name ?? r.regionCode,
+        }))}
+        unit={snapshot.commodity.unit}
+        average={snapshot.nationalAvg}
+        selectedCode={selectedCode}
+        onSelect={select("table")}
+        selectedDetail={source === "map" ? null : summary}
+      />
+    </div>
+  )
 }

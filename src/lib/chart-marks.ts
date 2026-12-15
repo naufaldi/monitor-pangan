@@ -35,13 +35,13 @@ export function seriesMarks(
 export function markPaint(kind: MarkKind): { fill: string; stroke: string } {
   switch (kind) {
     case "up":
-      return { fill: color.ember, stroke: color.ember }
+      return { fill: color.plotHigh, stroke: color.plotHigh }
     case "down":
-      return { fill: color.leafDeep, stroke: color.leafDeep }
+      return { fill: color.plotLow, stroke: color.plotLow }
     case "flat":
-      return { fill: color.paper, stroke: color.ink }
+      return { fill: color.plotFlat, stroke: color.plotGap }
     case "gap":
-      return { fill: color.ink, stroke: color.ink }
+      return { fill: color.plotGap, stroke: color.plotGap }
     default: {
       const _exhaustive: never = kind
       return _exhaustive
