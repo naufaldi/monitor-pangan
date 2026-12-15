@@ -12,7 +12,6 @@ const environment = (db: WorkerEnv["DB"]): WorkerEnv => ({
     ? new Response("body{}", { headers: { "content-type": "text/css" } })
     : new Response('<head><meta name="robots" content="index, follow"></head><body>app</body>', { headers: { "content-type": "text/html" } })) },
   PHOTOS: { get: () => Promise.resolve(null), put: () => Promise.resolve(undefined), delete: () => Promise.resolve(undefined) },
-  ADMIN_SECRET: "test-admin-secret-with-32-characters",
   TURNSTILE_SITE_KEY: "public-site-key",
 })
 
@@ -43,7 +42,7 @@ it.effect("preserves freshness JSON, HTML injection, admin metadata, citizen API
   assert.ok((yield* text(admin)).includes('content="noindex, nofollow"'))
   assert.deepStrictEqual(yield* json(yield* fetch("/api/laporan/meta")), { turnstileSiteKey: "public-site-key" })
   assert.strictEqual((yield* fetch("/api/admin/queue")).status, 401)
-  assert.deepStrictEqual(yield* json(yield* fetch("/api/admin/queue", { authorization: "Bearer test-admin-secret-with-32-characters" })), { items: [] })
+  assert.strictEqual((yield* fetch("/api/admin/queue", { authorization: "Bearer test-admin-secret-with-32-characters" })).status, 401)
   const asset = yield* fetch("/assets/app.css")
   assert.strictEqual(asset.headers.get("content-type"), "text/css")
   assert.strictEqual(yield* text(asset), "body{}")

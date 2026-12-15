@@ -98,7 +98,9 @@ random bytes where noted. These commands update remote Worker secrets and
 require a separately authorized production configuration change; none ran here:
 
 ```sh
-rtk pnpm exec wrangler secret put ADMIN_SECRET
+rtk pnpm exec wrangler secret put ADMIN_EMAIL
+rtk pnpm --silent admin:credential | rtk pnpm exec wrangler secret put ADMIN_PASSWORD_HASH
+rtk pnpm exec wrangler secret put ADMIN_SESSION_SECRET
 rtk pnpm exec wrangler secret put TURNSTILE_SECRET
 rtk pnpm exec wrangler secret put TURNSTILE_SITE_KEY
 rtk pnpm exec wrangler secret put R2_ACCOUNT_ID
@@ -106,7 +108,7 @@ rtk pnpm exec wrangler secret put R2_ACCESS_KEY_ID
 rtk pnpm exec wrangler secret put R2_SECRET_ACCESS_KEY
 ```
 
-`ADMIN_SECRET` must be at least 32 bytes. `R2_BUCKET_NAME` is the non-secret
+Admin sign-in, the session secret, the rate limiter and the staged rollout are described in [docs/operations/admin.md](docs/operations/admin.md); `ADMIN_SESSION_SECRET` must be at least 32 characters and `ADMIN_SECRET` is no longer read. `R2_BUCKET_NAME` is the non-secret
 var `monitor-pangan-laporan` in `wrangler.toml`. Local values belong in
 `.dev.vars`, which is gitignored.
 

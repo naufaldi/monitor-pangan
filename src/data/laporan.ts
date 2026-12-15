@@ -121,6 +121,7 @@ export type AdminPendingItem = typeof AdminPendingSchema.Type
 
 export const AdminReviewedSchema = Schema.Struct({
   id: Schema.String,
+  status: Schema.Literal("reviewed", "rejected"),
   commodityId: Schema.String,
   outlet: OutletSchema,
   price: Schema.Number,

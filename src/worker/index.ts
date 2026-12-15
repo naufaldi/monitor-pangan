@@ -3,6 +3,8 @@ import { FreshPayloadSchema } from "../data/fresh-payload.ts"
 import { CivilDateSchema } from "../data/price-schema.ts"
 import { STATIC_LIVE_THROUGH } from "../data/fresh-prices.ts"
 import { isOfficialPricePath } from "../data/health-client.ts"
+import { adminAuthFromEnv, type LoginLimiter } from "./admin-auth.ts"
+import { handleAdmin } from "./admin-http.ts"
 import { d1PriceStoreLayer, defaultFreshEdgeCache, type D1Database } from "./d1-store.ts"
 import { injectFreshScript } from "./html.ts"
 import { ingestRecent, PihpsHttpLive, PriceStore } from "./ingest.ts"
@@ -20,7 +22,10 @@ export type WorkerEnv = {
   DB: D1Database
   ASSETS: AssetFetcher
   PHOTOS: PhotoBucket
-  ADMIN_SECRET?: string
+  ADMIN_EMAIL?: string
+  ADMIN_PASSWORD_HASH?: string
+  ADMIN_SESSION_SECRET?: string
+  ADMIN_LOGIN_LIMITER?: LoginLimiter
   TURNSTILE_SECRET?: string
   TURNSTILE_SITE_KEY?: string
   R2_ACCOUNT_ID?: string
@@ -57,6 +62,7 @@ export const workerLayer = (env: WorkerEnv) =>
     assetsLayer(env.ASSETS),
     laporanStoreLayer(env.DB, env.PHOTOS),
     laporanEdgeFromEnv(env),
+    adminAuthFromEnv(env),
   )
 
 const freshJson = Effect.fn("Worker.freshJson")(function* (after: string) {
@@ -83,6 +89,8 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
     if (request.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } })
     return yield* pihpsHealth()
   }
+  const adminResponse = yield* handleAdmin(request)
+  if (adminResponse != null) return adminResponse
   const laporan = yield* handleLaporan(request).pipe(
     Effect.catchAll((error) => {
       const response = laporanHttpError(error)

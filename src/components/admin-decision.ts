@@ -53,10 +53,9 @@ export const DECISION_FAILURE_COPY: Record<DecisionFailureKind, { title: string;
   },
 }
 
-export type DecisionPost = (secret: string, body: DecideBody) => Effect.Effect<void, LaporanClientError>
+export type DecisionPost = (body: DecideBody) => Effect.Effect<void, LaporanClientError>
 
 export type DecideRequest = {
-  readonly secret: string
   readonly scope: DecisionScope
   readonly body: DecideBody
   readonly onReject: () => void
@@ -68,7 +67,7 @@ export type DecisionController = {
   readonly decide: (request: DecideRequest) => Effect.Effect<boolean>
   readonly subscribe: (listener: () => void) => () => void
   readonly getSnapshot: () => DecisionSnapshot
-  /** Drop stale settlements after a secret change or unmount. */
+  /** Drop stale settlements after sign-out or unmount. */
   readonly invalidate: () => void
 }
 
@@ -108,7 +107,7 @@ export function createDecisionController(post: DecisionPost = postDecision): Dec
       // Only this report can resolve its warning; other reports remain independent.
       if (feedback != null && feedback.id === id) feedback = null
       notify()
-      return post(request.secret, request.body).pipe(
+      return post(request.body).pipe(
         Effect.match({
           onFailure: (failure) => {
             if (settled !== generation) return false

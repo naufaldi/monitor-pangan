@@ -21,6 +21,12 @@ database_id = "2bfc02d3-5eaf-4c7c-999b-e8e77544be21"
 binding = "PHOTOS"
 bucket_name = "monitor-pangan-laporan"
 
+# Admin sign-in attempts per client IP. Cloudflare counts per location, so this is a brake, not a global lockout.
+[[ratelimits]]
+name = "ADMIN_LOGIN_LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
 [vars]
 R2_BUCKET_NAME = "monitor-pangan-laporan"
 

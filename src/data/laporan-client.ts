@@ -1,4 +1,5 @@
 import { Data, Effect, Schema } from "effect"
+import { AdminPihpsStatusSchema } from "#/data/admin-pihps-schema.ts"
 import {
   AdminQueueSchema,
   AdminReviewedPageSchema,
@@ -115,52 +116,96 @@ export const putPhoto = (uploadUrl: string, blob: Blob) =>
     if (!response.ok) return yield* Effect.fail(failed(response.status))
   })
 
-const adminGet = (secret: string, path: string) =>
+// Admin calls carry the HttpOnly session cookie; the page never sees a credential.
+const adminFetch = (path: string, init: RequestInit = {}) =>
+  Effect.tryPromise({
+    try: () => fetch(path, { ...init, credentials: "same-origin" }),
+    catch: () => failed(0),
+  })
+
+const adminGet = (path: string) =>
   Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: () => fetch(path, { headers: { authorization: `Bearer ${secret}` } }),
-      catch: () => failed(0),
-    })
+    const response = yield* adminFetch(path)
     if (!response.ok) return yield* Effect.fail(failed(response.status))
     return yield* readJson(response)
   })
 
-/** Pending queue, oldest submission first. */
-export const fetchQueue = (secret: string) =>
+/** True with a valid session, false when signed out. Other statuses fail. */
+export const fetchAdminSession = () =>
   Effect.gen(function* () {
-    const json = yield* adminGet(secret, "/api/admin/queue")
+    const response = yield* adminFetch("/api/admin/session")
+    if (response.status === 204) return true
+    if (response.status === 401) return false
+    return yield* Effect.fail(failed(response.status))
+  })
+
+/** Fails with the HTTP status: 401 wrong credentials, 429 throttled, 503 not configured, 403 cross-origin. */
+export const signIn = (email: string, password: string) =>
+  Effect.gen(function* () {
+    const response = yield* adminFetch("/api/admin/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    })
+    if (response.status !== 204) return yield* Effect.fail(failed(response.status))
+  })
+
+export const signOut = () =>
+  Effect.gen(function* () {
+    const response = yield* adminFetch("/api/admin/session", { method: "DELETE" })
+    if (response.status !== 204) return yield* Effect.fail(failed(response.status))
+  })
+
+/** Pending queue, oldest submission first. */
+export const fetchQueue = () =>
+  Effect.gen(function* () {
+    const json = yield* adminGet("/api/admin/queue")
     return yield* Schema.decodeUnknown(AdminQueueSchema)(json).pipe(Effect.mapError(() => failed(200)))
   })
 
-export const postDecision = (secret: string, body: DecideBody) =>
+const DecideResponseSchema = Schema.Struct({ changed: Schema.Boolean })
+
+/** `changed: false` means the report already had this outcome; the server applied nothing. */
+export const postDecisionResult = (body: DecideBody, fetcher: typeof fetch = fetch) =>
   Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
-      try: () =>
-        fetch("/api/admin/decide", {
-          method: "POST",
-          headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
+      try: () => fetcher("/api/admin/decide", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
       catch: () => failed(0),
     })
     if (!response.ok) return yield* Effect.fail(failed(response.status))
+    const json = yield* readJson(response)
+    return yield* Schema.decodeUnknown(DecideResponseSchema)(json).pipe(Effect.mapError(() => failed(0)))
   })
 
-/** Reviewed rows, newest decision first. */
-export const fetchReviewed = (secret: string, cursor: string | null) =>
+export const postDecision = (body: DecideBody) => postDecisionResult(body).pipe(Effect.asVoid)
+
+export type ReviewedDecision = "reviewed" | "rejected"
+
+/** Decided rows of one outcome, newest decision first. */
+export const fetchReviewed = (status: ReviewedDecision, cursor: string | null) =>
   Effect.gen(function* () {
-    const path = cursor == null ? "/api/admin/reviewed" : `/api/admin/reviewed?cursor=${encodeURIComponent(cursor)}`
-    const json = yield* adminGet(secret, path)
+    const query = new URLSearchParams({ status })
+    if (cursor != null) query.set("cursor", cursor)
+    const json = yield* adminGet(`/api/admin/reviewed?${query.toString()}`)
     return yield* Schema.decodeUnknown(AdminReviewedPageSchema)(json).pipe(Effect.mapError(() => failed(200)))
   })
 
-/** Object URL for a pending or decided photo. The caller revokes it. */
-export const fetchAdminPhotoUrl = (secret: string, id: string) =>
+/** Read-only PIHPS pipeline evidence for the signed-in admin. */
+export const fetchAdminPihpsStatus = () =>
   Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: () => fetch(`/api/admin/foto/${id}`, { headers: { authorization: `Bearer ${secret}` } }),
-      catch: () => failed(0),
-    })
+    const json = yield* adminGet("/api/admin/pihps-status")
+    return yield* Schema.decodeUnknown(AdminPihpsStatusSchema)(json).pipe(Effect.mapError(() => failed(200)))
+  })
+
+/** Object URL for a pending or decided photo. The caller revokes it. */
+export const fetchAdminPhotoUrl = (id: string) =>
+  Effect.gen(function* () {
+    const response = yield* adminFetch(`/api/admin/foto/${id}`)
     if (response.status === 404) return null
     if (!response.ok) return yield* Effect.fail(failed(response.status))
     const blob = yield* Effect.tryPromise({
