@@ -8,6 +8,7 @@ import { CsvButton } from "#/components/CsvButton.tsx"
 import { DatePicker } from "#/components/DatePicker.tsx"
 import { MapView } from "#/components/MapView.tsx"
 import { MarketBoard } from "#/components/MarketBoard.tsx"
+import { NationalHntPanel } from "#/components/NationalHntPanel.tsx"
 import { PriceTable } from "#/components/PriceTable.tsx"
 import { ProvincePanel } from "#/components/ProvincePanel.tsx"
 import { SelectedProvinceSummary } from "#/components/SelectedProvinceSummary.tsx"
@@ -111,9 +112,11 @@ function HomePage() {
         <HomeSnapshot snapshotKey={request.key} snapshot={request.data} previous={previous} provinces={provinces} selectedCode={selectedCode} onSelect={setSelectedCode} />
       )}
 
+      <NationalHntPanel />
+
       <footer className="pb-6 text-xs text-slate">
         Peta: GeoJSON indonesia-geodata (MIT). {request.status === "ready" ? sourceNote : `Tanggal dipilih: ${formatDateLong(date)}. Harga belum dimuat.`} Sumber resmi: Panel Harga
-        Badan Pangan Nasional dan PIHPS Bank Indonesia.
+        Badan Pangan Nasional, PIHPS Bank Indonesia, dan SP2KP Kemendag khusus untuk bagian HNT nasional.
       </footer>
     </PageShell>
   )

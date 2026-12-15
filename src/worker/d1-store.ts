@@ -7,6 +7,7 @@ import type { PihpsPriceCell } from "../data/pihps-grid.ts"
 import { PriceStore, StoreError, type JobRecord } from "./ingest.ts"
 import { CoverageDaySchema, type CoverageDay } from "./ingest-plan.ts"
 import { LAPORAN_MIGRATION_SQL } from "./laporan-schema.ts"
+import { SP2KP_MIGRATION_SQL } from "./sp2kp-schema.ts"
 import { ARCHIVE_OUTBOX_SQL, capturePublishedDay } from "./archive-outbox.ts"
 
 export interface D1Prepared {
@@ -101,6 +102,7 @@ INSERT OR IGNORE INTO regions (code, name, level) VALUES
 ${REGION_ROWS.map(([code, name]) => `(${sqlString(code)}, ${sqlString(name)}, 'province')`).join(",\n")};
 ${LAPORAN_MIGRATION_SQL};
 ${ARCHIVE_OUTBOX_SQL};
+${SP2KP_MIGRATION_SQL};
 ${FRESH_STATE_SQL}
 `
 
@@ -149,7 +151,7 @@ export const migrationStatements = (sql: string = MIGRATE_SQL): readonly string[
  * Checked-in schema generation. Bump when `MIGRATE_SQL` or the receipt-column alter changes.
  * `PRAGMA user_version` is not in D1's pragma allow-list, so the generation lives in one row.
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 3
 export const SCHEMA_VERSION_SQL = "SELECT version FROM schema_version WHERE id = 1"
 
 const migrated = new WeakMap<D1Database, Promise<void>>()

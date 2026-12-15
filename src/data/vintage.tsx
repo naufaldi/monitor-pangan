@@ -83,6 +83,11 @@ export function usePageSourceNote(date: string): string {
   return pageSourceNote(date, today ?? date)
 }
 
+/** Civil today in Asia/Jakarta, once the clock has resolved. */
+export function useToday(): string | null {
+  return useContext(VintageContext).today
+}
+
 /** Changes when a newer PIHPS payload has been applied. */
 export function useVintage(): number {
   return useContext(VintageContext).rev

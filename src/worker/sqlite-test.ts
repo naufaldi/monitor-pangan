@@ -10,6 +10,30 @@ afterEach(() => {
   databases.clear()
 })
 
+/** The national tables as schema version 2 created them, before the tables refused a non-integer price. */
+export const V2_NATIONAL_SQL = `
+CREATE TABLE sp2kp_national_prices (
+  date TEXT NOT NULL,
+  commodity_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  price INTEGER NOT NULL CHECK (price > 0),
+  fetched_at TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  raw_ref TEXT,
+  PRIMARY KEY (date, commodity_id, source_id)
+);
+CREATE TABLE sp2kp_national_revisions (
+  date TEXT NOT NULL,
+  commodity_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  price INTEGER NOT NULL CHECK (price > 0),
+  fetched_at TEXT NOT NULL,
+  raw_ref TEXT,
+  PRIMARY KEY (date, commodity_id, source_id, revision)
+);
+`
+
 export const sqliteFixture = Effect.gen(function* () {
   const sqlite = yield* Effect.sync(() => {
     const database = new DatabaseSync(":memory:")

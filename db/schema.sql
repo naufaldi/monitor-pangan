@@ -115,3 +115,29 @@ AFTER INSERT ON pihps_archive_events
 BEGIN
   UPDATE pihps_fresh_state SET revision = revision + 1 WHERE id = 1;
 END;
+
+CREATE TABLE IF NOT EXISTS sp2kp_national_prices (
+  date TEXT NOT NULL,
+  commodity_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  price INTEGER NOT NULL CHECK (typeof(price) = 'integer' AND price > 0),
+  fetched_at TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  raw_ref TEXT,
+  PRIMARY KEY (date, commodity_id, source_id)
+);
+CREATE TABLE IF NOT EXISTS sp2kp_national_revisions (
+  date TEXT NOT NULL,
+  commodity_id TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  price INTEGER NOT NULL CHECK (typeof(price) = 'integer' AND price > 0),
+  fetched_at TEXT NOT NULL,
+  raw_ref TEXT,
+  PRIMARY KEY (date, commodity_id, source_id, revision)
+);
+CREATE INDEX IF NOT EXISTS sp2kp_national_prices_latest ON sp2kp_national_prices (commodity_id, source_id, date);
+CREATE TRIGGER IF NOT EXISTS sp2kp_national_prices_price_insert BEFORE INSERT ON sp2kp_national_prices WHEN typeof(NEW.price) <> 'integer' OR NEW.price <= 0 BEGIN SELECT RAISE(ABORT, 'sp2kp_national_prices.price must be a positive integer'); END;
+CREATE TRIGGER IF NOT EXISTS sp2kp_national_prices_price_update BEFORE UPDATE OF price ON sp2kp_national_prices WHEN typeof(NEW.price) <> 'integer' OR NEW.price <= 0 BEGIN SELECT RAISE(ABORT, 'sp2kp_national_prices.price must be a positive integer'); END;
+CREATE TRIGGER IF NOT EXISTS sp2kp_national_revisions_price_insert BEFORE INSERT ON sp2kp_national_revisions WHEN typeof(NEW.price) <> 'integer' OR NEW.price <= 0 BEGIN SELECT RAISE(ABORT, 'sp2kp_national_revisions.price must be a positive integer'); END;
+CREATE TRIGGER IF NOT EXISTS sp2kp_national_revisions_price_update BEFORE UPDATE OF price ON sp2kp_national_revisions WHEN typeof(NEW.price) <> 'integer' OR NEW.price <= 0 BEGIN SELECT RAISE(ABORT, 'sp2kp_national_revisions.price must be a positive integer'); END;

@@ -8,6 +8,7 @@ Source sites:
 - NFA Web API docs / registration — https://webapi.badanpangan.go.id/documentasi
 - Open Data Pangan — https://data.badanpangan.go.id/
 - PIHPS Bank Indonesia FAQ — https://www.bi.go.id/hargapangan/Informasi/FAQ
+- SP2KP Kemendag, national HNT series — https://api-sp2kp.kemendag.go.id/report/api/hnt/history-series
 
 The current custom Worker serves official PIHPS observations from D1 and runs
 daily ingestion. [The operations runbook](docs/operations/pihps.md) owns health,
@@ -86,6 +87,34 @@ Eceran traditional-market survey, Mon–Fri 09:00–11:00 WIB, published ~13:00.
 Province price = mean of surveyed kab/kota; national = mean of all.
 Units Rp/kg except cooking oil Rp/liter. Weekend/holiday UIs show the last
 trading day labeled as such.
+
+## SP2KP HNT (national Tepung Terigu and Kedelai Impor)
+
+A separate national series from Kemendag SP2KP, shown in its own panel on Peta.
+It is not PIHPS, not a provincial price and not the app's derived national mean.
+
+- `scripts/sp2kp-cli.mjs fetch --from --to` makes one public, keyless request per
+  variant to `/report/api/hnt/history-series` (`tanggal_start`, `tanggal_end`,
+  `variant_id`) and stores the response under `data/raw/sp2kp/`. No credentials,
+  no `Referer`, no retry, at most 366 days per run.
+- Variants: Tepung Terigu = 26 (kode 119001), Kedelai Impor = 48 (kode 120001),
+  both `kg`. The variant, not the commodity, carries impor/lokal.
+- `scripts/sp2kp-cli.mjs plan` validates every stored response, requires an
+  explicit read-only local baseline and writes guarded SQL plus a report. It
+  never applies SQL. The operator applies to a local D1 only.
+- HNT is a weighted national figure. The SP2KP About page states that province,
+  kab/kota and market prices are simple arithmetic means and that the national
+  figure is not "harga tunggal yang berlaku di seluruh daerah". The dashboard
+  footnotes the HNT method "Per Februari 2026"; earlier values are refused.
+- Missing days (weekends, holidays) have no row and are never zero. A newer
+  observation with a different price replaces the stored value and is logged in
+  `sp2kp_national_revisions`; older evidence cannot apply.
+- Stored in `sp2kp_national_prices` and `sp2kp_national_revisions` only. These
+  tables have no region column and no reference to a PIHPS-owned table. See the
+  [SP2KP HNT runbook](docs/operations/sp2kp-hnt.md) for limits and commands.
+- Not verified: published reuse terms, whether a published past date is ever
+  revised, and the endpoint's stability beyond the passes made on 15 December
+  2026. No schedule, remote write or production change exists for this source.
 
 ## Laporan harga warga
 
