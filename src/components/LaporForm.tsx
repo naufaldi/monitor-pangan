@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
 import { Data, Effect, Schema } from "effect"
-import { Button, Card, FieldInput, FieldSelect, FileInput, StatusMessage, buttonClass } from "@monitor-pangan/ui"
+import { Button, Card, FieldInput, FieldSelect, FileInput, SectionHeader, StatusMessage, buttonClass, cardClass, eyebrowClass } from "@monitor-pangan/ui"
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
 import { PlaceSelect } from "#/components/PlaceSelect.tsx"
 import { ReportRecoveryCard } from "#/components/ReportRecoveryCard.tsx"
@@ -281,15 +281,20 @@ export function LaporForm() {
 
   if (savedId != null) {
     return (
-      <Card padding="lg" className="flex flex-col gap-2">
-        <p className="font-bold">{SAVED_COPY}</p>
-        <p className="text-sm text-slate">Nomor laporan {savedId}</p>
-        {receiptUrl != null ? <>
-          <a className={buttonClass("rect")} href={receiptUrl} referrerPolicy="no-referrer">Lihat status laporan</a>
-          <p className="text-sm text-slate">Simpan tautan status ini. Siapa pun yang memilikinya dapat melihat status laporan. Tautan tidak membuka foto, alias, atau catatan moderator.</p>
-        </> : <p className="text-sm text-slate">Tautan privat hanya diberikan saat laporan pertama kali tersimpan. Tautan tidak dapat diterbitkan ulang dari nomor laporan.</p>}
+      <Card padding="lg" className="flex w-full max-w-xl flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-lg font-bold">{SAVED_COPY}</p>
+          <p className="tabular-nums text-sm text-slate wrap-anywhere">Nomor laporan {savedId}</p>
+        </div>
+        {receiptUrl != null ? (
+          <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-hairline bg-canvas p-3">
+            <p className={eyebrowClass}>Tautan status privat</p>
+            <a className={buttonClass("rect")} href={receiptUrl} referrerPolicy="no-referrer">Lihat status laporan</a>
+            <p className="text-sm text-slate">Simpan tautan status ini. Siapa pun yang memilikinya dapat melihat status laporan. Tautan tidak membuka foto, alias, atau catatan moderator.</p>
+          </div>
+        ) : <p className="text-sm text-slate">Tautan privat hanya diberikan saat laporan pertama kali tersimpan. Tautan tidak dapat diterbitkan ulang dari nomor laporan.</p>}
         {photoFailed ? <p className="text-sm text-slate">Foto tidak terunggah. Laporan tetap menunggu tinjauan.</p> : null}
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="rect" onClick={reportAnother}>Lapor harga lain</Button>
           <Link to="/laporan" className={buttonClass("rect", false, "inline-flex items-center")}>Lihat Laporan Warga</Link>
         </div>
@@ -329,93 +334,112 @@ export function LaporForm() {
   const unit = COMMODITIES.find((commodity) => commodity.id === commodityId)?.unit ?? "kg"
 
   return (
-    <form onSubmit={onSubmit} className="flex w-full max-w-xl flex-col gap-4">
-      <CommoditySelect commodities={COMMODITIES} value={commodityId} onChange={setCommodityId} />
-      <FieldSelect
-        label="Jenis tempat"
-        value={outlet}
-        onChange={(event) => setOutlet(event.target.value === "ritel" ? "ritel" : "pasar")}
-      >
-        <option value="pasar">Pasar</option>
-        <option value="ritel">Ritel</option>
-      </FieldSelect>
-      <FieldInput
-        id={fieldId("price")}
-        label={`Harga per ${unit}`}
-        leading="Rp"
-        inputMode="numeric"
-        autoComplete="off"
-        value={priceText}
-        onChange={(event) => {
-          const input = event.target
-          const inputType = (event.nativeEvent as InputEvent | undefined)?.inputType
-          const edit = editRupiahInput(priceText, input.value, input.selectionStart ?? null, inputType)
-          if (typeof input.setSelectionRange === "function") {
-            if (edit.text === priceText) {
-              input.value = edit.text
-              input.setSelectionRange(edit.caret, edit.caret)
-            } else priceCaret.current = { input, at: edit.caret }
-          }
-          setPriceText(edit.text)
-          clearFieldError("price")
-        }}
-        onKeyDown={(event) => {
-          if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-          const input = event.currentTarget
-          if (input.selectionStart == null || input.selectionStart !== input.selectionEnd) return
-          const edit = deleteDigitAcrossSeparator(input.value, input.selectionStart, event.key === "Backspace" ? "backward" : "forward")
-          if (edit == null) return
-          event.preventDefault()
-          if (typeof input.setSelectionRange === "function") priceCaret.current = { input, at: edit.caret }
-          setPriceText(edit.text)
-          clearFieldError("price")
-        }}
-        onBlur={() => {
-          if (price != null) setPriceText(formatRupiahAmount(price))
-          else if (malformedPrice) setFieldErrors((current) => ({ ...current, price: PRICE_FORMAT_ERROR }))
-        }}
-        error={fieldErrors.price}
-        className="tabular-nums"
-      />
-      <PlaceSelect
-        id={fieldId("place")}
-        value={placeCode}
-        onChange={(code) => {
-          setPlaceCode(code)
-          clearFieldError("place")
-        }}
-        error={fieldErrors.place}
-      />
-      <FieldInput
-        id={fieldId("alias")}
-        label="Nama panggilan, boleh kosong"
-        value={alias}
-        maxLength={40}
-        onChange={(event) => {
-          setAlias(event.target.value)
-          clearFieldError("alias")
-        }}
-        error={fieldErrors.alias}
-      />
-      <FileInput label="Foto, boleh kosong" accept="image/*" selectedFileName={file?.name ?? null} onFile={setFile} />
-      <div ref={widgetRef} />
-      {notice != null ? (
-        <StatusMessage
-          tone={notice.tone}
-          title={notice.title}
-          action={notice.retry ? <Button onClick={retryCheck} disabled={pending}>Coba lagi</Button> : null}
+    <form onSubmit={onSubmit} className="grid items-start gap-4 lg:grid-cols-[minmax(0,36rem)_minmax(0,22rem)]">
+      <div className={cardClass("lg", "flex w-full flex-col gap-4")}>
+        <CommoditySelect commodities={COMMODITIES} value={commodityId} onChange={setCommodityId} />
+        <FieldSelect
+          label="Jenis tempat"
+          value={outlet}
+          onChange={(event) => setOutlet(event.target.value === "ritel" ? "ritel" : "pasar")}
         >
-          {notice.detail}
-        </StatusMessage>
-      ) : null}
-      {error != null ? (
-        <StatusMessage tone="error" title={error} />
-      ) : null}
-      {/* Stays pressable while the check runs, so field mistakes surface before the visitor waits on it. */}
-      <Button type="submit" variant="primary" disabled={pending || check._tag === "Unconfigured"} aria-busy={pending || undefined}>
-        {pending ? "Mengirim laporan…" : "Kirim laporan"}
-      </Button>
+          <option value="pasar">Pasar</option>
+          <option value="ritel">Ritel</option>
+        </FieldSelect>
+        <FieldInput
+          id={fieldId("price")}
+          label={`Harga per ${unit}`}
+          leading="Rp"
+          inputMode="numeric"
+          autoComplete="off"
+          value={priceText}
+          onChange={(event) => {
+            const input = event.target
+            const inputType = (event.nativeEvent as InputEvent | undefined)?.inputType
+            const edit = editRupiahInput(priceText, input.value, input.selectionStart ?? null, inputType)
+            if (typeof input.setSelectionRange === "function") {
+              if (edit.text === priceText) {
+                input.value = edit.text
+                input.setSelectionRange(edit.caret, edit.caret)
+              } else priceCaret.current = { input, at: edit.caret }
+            }
+            setPriceText(edit.text)
+            clearFieldError("price")
+          }}
+          onKeyDown={(event) => {
+            if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            const input = event.currentTarget
+            if (input.selectionStart == null || input.selectionStart !== input.selectionEnd) return
+            const edit = deleteDigitAcrossSeparator(input.value, input.selectionStart, event.key === "Backspace" ? "backward" : "forward")
+            if (edit == null) return
+            event.preventDefault()
+            if (typeof input.setSelectionRange === "function") priceCaret.current = { input, at: edit.caret }
+            setPriceText(edit.text)
+            clearFieldError("price")
+          }}
+          onBlur={() => {
+            if (price != null) setPriceText(formatRupiahAmount(price))
+            else if (malformedPrice) setFieldErrors((current) => ({ ...current, price: PRICE_FORMAT_ERROR }))
+          }}
+          error={fieldErrors.price}
+          className="tabular-nums"
+        />
+        <PlaceSelect
+          id={fieldId("place")}
+          value={placeCode}
+          onChange={(code) => {
+            setPlaceCode(code)
+            clearFieldError("place")
+          }}
+          error={fieldErrors.place}
+        />
+        <FieldInput
+          id={fieldId("alias")}
+          label="Nama panggilan, boleh kosong"
+          value={alias}
+          maxLength={40}
+          onChange={(event) => {
+            setAlias(event.target.value)
+            clearFieldError("alias")
+          }}
+          error={fieldErrors.alias}
+        />
+        <FileInput label="Foto, boleh kosong" accept="image/*" selectedFileName={file?.name ?? null} onFile={setFile} />
+        <div ref={widgetRef} />
+        {notice != null ? (
+          <StatusMessage
+            tone={notice.tone}
+            title={notice.title}
+            action={notice.retry ? <Button onClick={retryCheck} disabled={pending}>Coba lagi</Button> : null}
+          >
+            {notice.detail}
+          </StatusMessage>
+        ) : null}
+        {error != null ? (
+          <StatusMessage tone="error" title={error} />
+        ) : null}
+        {/* Stays pressable while the check runs, so field mistakes surface before the visitor waits on it. */}
+        <Button type="submit" variant="primary" disabled={pending || check._tag === "Unconfigured"} aria-busy={pending || undefined}>
+          {pending ? "Mengirim laporan…" : "Kirim laporan"}
+        </Button>
+      </div>
+      <BeforeSending />
     </form>
+  )
+}
+
+/** Facts the submit flow enforces, shown next to the form only. */
+function BeforeSending() {
+  return (
+    <Card padding="lg" className="flex flex-col gap-3">
+      <SectionHeader title="Sebelum mengirim" />
+      <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-slate">
+        <li>Moderator meninjau setiap laporan sebelum tampil di Laporan Warga.</li>
+        <li>Tanggal laporan dicatat otomatis, yaitu hari ini (WIB).</li>
+        <li>Nama panggilan tampil bersama laporan. Kosongkan untuk tampil sebagai Anonim.</li>
+        <li>Tautan status privat hanya diberikan sekali, setelah laporan tersimpan.</li>
+        <li>Laporan warga terpisah dari harga resmi PIHPS.</li>
+      </ul>
+    </Card>
   )
 }
 

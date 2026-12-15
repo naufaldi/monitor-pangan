@@ -16,7 +16,7 @@ export const Route = createFileRoute("/lapor")({
 function LaporPage() {
   return (
     <PageShell>
-      <PageHeader title="Lapor harga" description="Satu harga yang Anda lihat. Laporan menunggu tinjauan dan bukan data PIHPS." />
+      <PageHeader title="Lapor" accent="harga" description="Satu harga yang Anda lihat. Laporan menunggu tinjauan dan bukan data PIHPS." />
       <LaporForm />
     </PageShell>
   )

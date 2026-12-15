@@ -2,13 +2,13 @@ import { useMemo, useState } from "react"
 import { GeoJSON, MapContainer, Marker, TileLayer } from "react-leaflet"
 import { divIcon } from "leaflet"
 import "leaflet/dist/leaflet.css"
-import { Button, Card, StatusMessage, cardClass, color } from "@monitor-pangan/ui"
+import { Button, Card, PriceAmount, StatusMessage, cardClass, color } from "@monitor-pangan/ui"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { provinceFeatures } from "#/data/geo.ts"
 import { CITY_MEDIAN_CAPTION, DITINJAU_COPY, PIN_COMMODITY_EMPTY, type PublicReport } from "#/data/laporan.ts"
-import { ReportRow } from "#/components/LaporanList.tsx"
+import { ReportRows } from "#/components/LaporanList.tsx"
 import { placeByCode } from "#/data/places.ts"
-import { formatPrice } from "#/lib/format.ts"
+import { formatRupiah } from "#/lib/format.ts"
 import { cityMedian, pins, provinceOutline } from "#/lib/laporan.ts"
 
 type LaporanMapProps = {
@@ -66,26 +66,28 @@ export function LaporanMap({ rows, outlet, commodityId, onProvince }: LaporanMap
         </MapContainer>
       </div>
       {selected != null && place != null ? (
-        <Card padding="md" className="flex flex-col gap-2">
-          <h3 className="font-bold">{place.name}</h3>
-          <Button type="button" className="self-start" onClick={() => onProvince(place.provinceCode)}>
-            Lihat provinsi
-          </Button>
-          {selectedRows.length > 0 ? <p className="text-sm text-slate">{DITINJAU_COPY}</p> : null}
-          {commodityId != null && selectedRows.length === 0 ? <StatusMessage tone="empty" title={PIN_COMMODITY_EMPTY} bare className="px-0 py-0" /> : null}
-          {median != null && commodityId != null ? (
-            <p>
-              <span className="tabular-nums font-bold">
-                {formatPrice(median.median, COMMODITIES.find((item) => item.id === commodityId)?.unit ?? "kg")}
-              </span>{" "}
-              dari {median.count} laporan. {CITY_MEDIAN_CAPTION}
-            </p>
-          ) : null}
-          <div className="flex flex-col gap-3">
-            {selectedRows.map((row) => (
-              <ReportRow key={row.id} row={row} />
-            ))}
+        <Card className="overflow-hidden">
+          <div className="flex flex-col gap-2 border-b border-hairline px-4 py-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h3 className="min-w-0 text-lg font-bold wrap-anywhere">{place.name}</h3>
+              <Button type="button" onClick={() => onProvince(place.provinceCode)}>
+                Lihat provinsi
+              </Button>
+            </div>
+            {median != null && commodityId != null ? (
+              <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                <PriceAmount
+                  amount={formatRupiah(median.median)}
+                  unit={COMMODITIES.find((item) => item.id === commodityId)?.unit ?? "kg"}
+                  size="compact"
+                />
+                <span>dari {median.count} laporan. {CITY_MEDIAN_CAPTION}</span>
+              </p>
+            ) : null}
+            {selectedRows.length > 0 ? <p className="text-xs text-slate">{DITINJAU_COPY}</p> : null}
+            {commodityId != null && selectedRows.length === 0 ? <StatusMessage tone="empty" title={PIN_COMMODITY_EMPTY} bare className="px-0 py-0" /> : null}
           </div>
+          <ReportRows rows={selectedRows} />
         </Card>
       ) : null}
     </div>

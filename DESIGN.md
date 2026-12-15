@@ -32,7 +32,7 @@ Use `Card` with `priceBoardClass` for six illustrated shortcuts: six across on d
 </Card>
 ```
 
-- `CommodityArt` renders the six original food illustrations for beras, cabai-merah, bawang-merah, telur-ayam, bawang-putih and cabai-rawit. Daging ayam, daging sapi, gula pasir and minyak goreng use the existing line drawings. Always show the name in text. Unknown IDs render nothing; call `hasCommodityArt(id)` before reserving an optional `art` slot. Never substitute an unrelated food or emoji.
+- `CommodityArt` renders the ten original food illustrations: beras, cabai-merah, bawang-merah, telur-ayam, bawang-putih, cabai-rawit, daging-ayam, daging-sapi, gula-pasir and minyak-goreng. Always show the name in text. Unknown IDs render nothing; call `hasCommodityArt(id)` before reserving an optional `art` slot. Never substitute an unrelated food or emoji.
 - `PriceAmount` takes a formatted string such as `amount="Rp 16.350"` and optional `unit="kg"`. Use `compact` in a row, `board` (default) on a tile, `hero` for a lead amount. Omit the unit only when the board states it or the quote is unavailable. Never substitute zero for missing data.
 - `PriceTag` combines one quote, unit, optional illustration, date and coverage, change and secondary facts. For multiple secondary values use `StatList` and `Stat`. `Delta` is for movement over time: `up` costs more, `down` costs less, `flat` is stable. Include a sign or direction in the text, since the glyph is decorative. Use `Comparison` for a simultaneous difference against a named reference. No comparison when there is no baseline.
 

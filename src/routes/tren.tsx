@@ -104,7 +104,12 @@ function TrenPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Grafik tren harga" visuallyHidden />
+      <PageHeader
+        title="Tren"
+        accent="harga"
+        description={dataSpan && `Arsip: ${dataSpan}`}
+        actions={<CsvButton file={csvFile} />}
+      />
       <StickyToolbar>
         <div className="min-w-52 flex-1">
           <CommoditySelect
@@ -117,30 +122,24 @@ function TrenPage() {
           label="Provinsi"
           value={regionCode ?? ""}
           onChange={(e) => { void navigate({ search: (previous) => ({ ...previous, provinsi: e.target.value || undefined }) }) }}
-          wrapperClassName="min-w-48"
+          wrapperClassName="min-w-48 flex-1"
         >
           <option value="">Nasional</option>
           {provinces.map((p) => (
             <option key={p.code} value={p.code}>{p.name}</option>
           ))}
         </FieldSelect>
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            label="Rentang waktu"
-            options={TIMEFRAMES.map((t) => ({ value: t.id, label: t.label }))}
-            value={timeframe}
-            onChange={(rentang) => { void navigate({ search: (previous) => ({ ...previous, rentang }) }) }}
-          />
-          {dataSpan !== "" ? (
-            <span className="tabular-nums text-xs text-slate" aria-label="Rentang data tersedia">
-              Arsip: {dataSpan}
-            </span>
-          ) : null}
-        </div>
-        <CsvButton file={csvFile} />
+        <SegmentedControl
+          label="Rentang waktu"
+          options={TIMEFRAMES.map((t) => ({ value: t.id, label: t.label }))}
+          value={timeframe}
+          onChange={(rentang) => { void navigate({ search: (previous) => ({ ...previous, rentang }) }) }}
+        />
       </StickyToolbar>
 
       <p className="sr-only" aria-live="polite">{announcement}</p>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid min-w-0 gap-4">
       {request.status === "loading" ? (
         <StatusMessage tone="loading" title="Memuat tren…">Mengambil seluruh harga PIHPS untuk rentang ini.</StatusMessage>
       ) : request.status === "error" ? (
@@ -165,8 +164,8 @@ function TrenPage() {
       </>}
 
       {series != null && tableRows.length > 0 ? (
-        <details className="text-sm">
-          <summary className={cn("min-h-11 w-fit content-center rounded-lg px-2 font-semibold text-slate hover:bg-muted active:bg-selected", controlFeedback, focusRing)}>Lihat semua</summary>
+        <details className="min-w-0 text-sm">
+          <summary className={cn("min-h-11 w-fit content-center rounded-lg px-2 font-semibold text-slate hover:bg-muted active:bg-selected", controlFeedback, focusRing)}>Lihat semua harga</summary>
           <div className="mt-2 overflow-x-auto">
             <table className={tableClass}>
               <thead>
@@ -197,9 +196,11 @@ function TrenPage() {
           </div>
         </details>
       ) : null}
+      </div>
 
       <MoversList items={movers} activeId={commodityId} onSelect={setCommodityId} rangeLabel={moverRange}
         scopeLabel={province?.name ?? "Nasional"} aggregationLabel={resolutionLabel(chip.resolution)} totalCount={COMMODITIES.length} />
+      </div>
 
       <footer className="pb-6 text-xs text-slate">
         Tren membandingkan rata-rata survei {province?.name ?? "nasional"}. Pergerakan memakai observasi yang sudah tersedia di aplikasi; tanggal awal dan akhir aktual tercantum pada tiap komoditas. {sourceNote}

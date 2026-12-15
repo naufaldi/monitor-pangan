@@ -123,3 +123,22 @@ it.effect("uses Indonesian percentages and the same decorative direction glyphs 
     }
   }),
 )
+
+it.effect("separates selected-window extremes from the latest observed move", () =>
+  Effect.sync(() => {
+    const text = visibleText(renderToStaticMarkup(createElement(ChartHighlights, {
+      highlights: chartHighlights([
+        { date: "2026-10-21", price: 10000 },
+        { date: "2026-10-22", price: 11000 },
+        { date: "2026-10-23", price: 9900 },
+      ]),
+      unit: "kg",
+      resolution: "day",
+    })))
+    const period = text.indexOf("Dalam rentang dipilih")
+    const latest = text.indexOf("Observasi terakhir")
+    assert.ok(period >= 0 && latest > period)
+    assert.ok(text.indexOf("Turun terbesar") < latest)
+    assert.ok(text.indexOf("Dua observasi terakhir") > latest)
+  }),
+)
