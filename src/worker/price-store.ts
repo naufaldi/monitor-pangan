@@ -29,8 +29,20 @@ const HealthEvidenceSchema = Schema.Struct({
   attempts: Schema.Array(JobEvidenceSchema).pipe(Schema.maxItems(1)),
   successes: Schema.Array(JobEvidenceSchema.pipe(Schema.filter((job) => job.status === "complete"))).pipe(Schema.maxItems(1)),
 })
+const JobDetailSchema = Schema.Struct({
+  started_at: IsoTimestampSchema,
+  status: Schema.Literal("complete", "error", "failed"),
+  rows_upserted: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
+  note: Schema.NullOr(Schema.String),
+})
+const JobDetailsSchema = Schema.Struct({
+  attempt: Schema.NullOr(JobDetailSchema),
+  lastImport: Schema.NullOr(JobDetailSchema),
+})
 export class PihpsHealthReadStore extends Context.Tag("PihpsHealthReadStore")<PihpsHealthReadStore, {
   readonly evidence: (after: string, through: string) => Effect.Effect<typeof HealthEvidenceSchema.Type, PriceReadError>
+  /** Admin-only: the latest attempt and the latest import that wrote rows, with their stored notes. */
+  readonly jobs: () => Effect.Effect<typeof JobDetailsSchema.Type, PriceReadError>
 }>() {}
 
 const readError = (cause: unknown) => new PriceReadError({ message: String(cause) })
@@ -126,5 +138,10 @@ export const priceReadStoreLayer = (db: D1Database) => {
     const successes = yield* query("SELECT started_at, status FROM job_runs WHERE source_id = 'pihps' AND status = 'complete' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1", [])
     return yield* Schema.decodeUnknown(HealthEvidenceSchema)({ coverage, latestPricedDate: validatedLatest.map((row) => row.date).sort().at(-1) ?? null, attempts, successes }).pipe(Effect.mapError(readError))
   })
-  return Layer.merge(Layer.succeed(PriceReadStore, { snapshot, trendPage }), Layer.succeed(PihpsHealthReadStore, { evidence }))
+  const jobs = Effect.fn("PriceReadStore.jobs")(function* () {
+    const attempt = yield* query("SELECT started_at, status, rows_upserted, note FROM job_runs WHERE source_id = 'pihps' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1", [])
+    const lastImport = yield* query("SELECT started_at, status, rows_upserted, note FROM job_runs WHERE source_id = 'pihps' AND status = 'complete' AND rows_upserted > 0 ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1", [])
+    return yield* Schema.decodeUnknown(JobDetailsSchema)({ attempt: attempt[0] ?? null, lastImport: lastImport[0] ?? null }).pipe(Effect.mapError(readError))
+  })
+  return Layer.merge(Layer.succeed(PriceReadStore, { snapshot, trendPage }), Layer.succeed(PihpsHealthReadStore, { evidence, jobs }))
 }

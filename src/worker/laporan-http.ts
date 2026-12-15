@@ -3,7 +3,7 @@ import { COMMODITIES } from "#/data/catalog.ts"
 import { DecideBodySchema, ReceiptTokenSchema, SubmitBodySchema } from "#/data/laporan.ts"
 import { todayInJakarta } from "#/lib/jakarta-today.ts"
 import { LIST_PAGE_SIZE } from "#/lib/laporan.ts"
-import { bearerMatches } from "./admin-auth.ts"
+import { isSameOrigin, requireAdmin } from "./admin-auth.ts"
 import { presignPendingPut, type PresignConfig, SignError } from "./r2-sign.ts"
 import {
   CursorRejected,
@@ -19,7 +19,6 @@ export class TurnstileRejected extends Data.TaggedError("TurnstileRejected")<{}>
 export class LaporanEdge extends Context.Tag("LaporanEdge")<
   LaporanEdge,
   {
-    readonly adminSecret: string
     readonly siteKey: string | null
     readonly verify: (token: string) => Effect.Effect<void, TurnstileRejected>
     readonly presign: ((id: string, nowMs: number) => Effect.Effect<string, SignError>) | null
@@ -53,7 +52,6 @@ export const verifyTurnstileToken = (token: string, secret: string) =>
   })
 
 export const laporanEdgeFromEnv = (env: {
-  ADMIN_SECRET?: string
   TURNSTILE_SECRET?: string
   TURNSTILE_SITE_KEY?: string
   R2_ACCOUNT_ID?: string
@@ -71,7 +69,6 @@ export const laporanEdgeFromEnv = (env: {
         }
       : null
   return Layer.succeed(LaporanEdge, {
-    adminSecret: env.ADMIN_SECRET ?? "",
     siteKey: env.TURNSTILE_SITE_KEY ?? null,
     verify: (token) => verifyTurnstileToken(token, env.TURNSTILE_SECRET ?? ""),
     presign: config == null ? null : (id, nowMs) => presignPendingPut(config, id, nowMs),
@@ -89,14 +86,6 @@ const readJson = (request: Request) =>
       try: () => JSON.parse(text) as unknown,
       catch: () => new SubmitRejected({ message: "invalid" }),
     })
-  })
-
-const requireAdmin = (request: Request) =>
-  Effect.gen(function* () {
-    const edge = yield* LaporanEdge
-    if (!bearerMatches(request.headers.get("authorization"), edge.adminSecret)) {
-      return yield* Effect.fail("unauthorized" as const)
-    }
   })
 
 const uuidParam = (value: string): string | null =>
@@ -153,6 +142,7 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
   if (!pathname.startsWith("/api/admin/")) return json({ error: "method" }, 405)
   const allowed = yield* requireAdmin(request).pipe(Effect.option)
   if (allowed._tag === "None") return json({ error: "unauthorized" }, 401)
+  if (request.method !== "GET" && !isSameOrigin(request)) return json({ error: "forbidden_origin" }, 403)
 
   if (pathname === "/api/admin/queue" && request.method === "GET") {
     const store = yield* LaporanStore
@@ -161,9 +151,11 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
   }
 
   if (pathname === "/api/admin/reviewed" && request.method === "GET") {
+    const status = url.searchParams.get("status") ?? "reviewed"
+    if (status !== "reviewed" && status !== "rejected") return invalid()
     const store = yield* LaporanStore
     const now = yield* DateTime.now
-    const page = yield* store.reviewedPage(url.searchParams.get("cursor"), now.epochMillis)
+    const page = yield* store.reviewedPage(url.searchParams.get("cursor"), now.epochMillis, status)
     return json(page)
   }
 

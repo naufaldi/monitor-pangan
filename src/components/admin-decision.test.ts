@@ -16,7 +16,6 @@ const reject = (id: string): DecideBody => ({ id, action: "reject", note: "catat
 function makeReq(overrides: Partial<DecideRequest> = {}) {
   const calls = { reject: 0, reload: 0 }
   const req: DecideRequest = {
-    secret: "synthetic-secret",
     scope: "pending",
     body: approve("report-a"),
     onReject: () => {
@@ -34,7 +33,7 @@ function makeReq(overrides: Partial<DecideRequest> = {}) {
 function controlledPost() {
   const calls: DecideBody[] = []
   const deferreds: Deferred.Deferred<void, LaporanClientError>[] = []
-  const post: DecisionPost = (_secret, body) =>
+  const post: DecisionPost = (body) =>
     Effect.gen(function* () {
       calls.push(body)
       const deferred = yield* Deferred.make<void, LaporanClientError>()

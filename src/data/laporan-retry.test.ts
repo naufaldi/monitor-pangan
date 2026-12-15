@@ -1,14 +1,13 @@
 import { DatabaseSync } from "node:sqlite"
 import { Effect, Either, Layer } from "effect"
 import { assert, it } from "@effect/vitest"
+import { adminAuthFromEnv } from "../worker/admin-auth.ts"
 import { migrationStatements, type D1Database, type D1Prepared } from "../worker/d1-store.ts"
 import { handleLaporan, laporanHttpError, LaporanEdge, TurnstileRejected } from "../worker/laporan-http.ts"
 import { laporanStoreLayer, type PhotoBucket } from "../worker/laporan-store.ts"
 import { PRESIGN_EXPIRES_SEC } from "../worker/r2-sign.ts"
 import { postReport } from "./laporan-client.ts"
 import { isDefiniteReject, retryBody, type ReportAttempt } from "./laporan-retry.ts"
-
-const SECRET = "0123456789abcdef0123456789abcdef"
 
 const sqliteD1 = (db: DatabaseSync): D1Database => ({
   prepare(sql: string): D1Prepared {
@@ -63,7 +62,6 @@ const makeOrigin = (presign: boolean) => {
   const raw = new DatabaseSync(":memory:")
   for (const statement of migrationStatements()) raw.exec(statement)
   const edge: LaporanEdge["Type"] = {
-    adminSecret: SECRET,
     siteKey: "site-key",
     verify: (token) => (token === "ok" ? Effect.void : Effect.fail(new TurnstileRejected())),
     presign: presign
@@ -73,7 +71,7 @@ const makeOrigin = (presign: boolean) => {
           )
       : null,
   }
-  const layer = Layer.mergeAll(laporanStoreLayer(sqliteD1(raw), memoryBucket()), Layer.succeed(LaporanEdge, edge))
+  const layer = Layer.mergeAll(laporanStoreLayer(sqliteD1(raw), memoryBucket()), Layer.succeed(LaporanEdge, edge), adminAuthFromEnv({}))
   const call = (request: Request) =>
     handleLaporan(request).pipe(
       Effect.provide(layer),

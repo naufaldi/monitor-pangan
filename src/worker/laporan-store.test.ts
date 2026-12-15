@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { DateTime, Effect, Layer, TestClock } from "effect"
 import { assert, it } from "@effect/vitest"
-import { bearerMatches } from "./admin-auth.ts"
+import { adminAuthFromEnv, issueSession } from "./admin-auth.ts"
 import { migrationStatements, type D1Database, type D1Prepared } from "./d1-store.ts"
 import { handleLaporan, laporanHttpError, TurnstileRejected, type LaporanEdge } from "./laporan-http.ts"
 import { LaporanEdge as EdgeTag } from "./laporan-http.ts"
@@ -11,6 +11,11 @@ import { LAPORAN_STATEMENTS } from "./laporan-schema.ts"
 import { PRESIGN_EXPIRES_SEC, SignError } from "./r2-sign.ts"
 
 const SECRET = "0123456789abcdef0123456789abcdef"
+const adminAuth = adminAuthFromEnv({
+  ADMIN_EMAIL: "pemilik@example.test",
+  ADMIN_PASSWORD_HASH: `pbkdf2-sha256$100000$${btoa("s".repeat(16))}$${btoa("h".repeat(32))}`,
+  ADMIN_SESSION_SECRET: SECRET,
+})
 
 const sqliteD1 = (db: DatabaseSync): D1Database => ({
   prepare(sql: string): D1Prepared {
@@ -80,7 +85,6 @@ const harness = (presign: boolean | "fail", legacy = false) => {
   for (const statement of migrationStatements()) raw.exec(legacy ? statement.replace(",\n  receipt_token_hash TEXT", "") : statement)
   const photos = memoryBucket()
   const edge: LaporanEdge["Type"] = {
-    adminSecret: SECRET,
     siteKey: "site-key",
     verify: (token) => (token === "ok" ? Effect.void : Effect.fail(new TurnstileRejected())),
     presign:
@@ -93,7 +97,7 @@ const harness = (presign: boolean | "fail", legacy = false) => {
               )
           : null,
   }
-  const layer = Layer.mergeAll(laporanStoreLayer(sqliteD1(raw), photos.bucket), Layer.succeed(EdgeTag, edge))
+  const layer = Layer.mergeAll(laporanStoreLayer(sqliteD1(raw), photos.bucket), Layer.succeed(EdgeTag, edge), adminAuth)
   const call = (request: Request) =>
     handleLaporan(request).pipe(
       Effect.provide(layer),
@@ -138,7 +142,14 @@ const post = (origin: ReturnType<typeof harness>, id: string, patch?: Record<str
     }),
   )
 
-const auth = (secret = SECRET) => ({ authorization: `Bearer ${secret}` })
+const ADMIN_ORIGIN = "https://monitor.naufaldi.com"
+/** A signed admin session cookie plus the same-origin header browsers send on writes. */
+const auth = () => issueSession().pipe(
+  Effect.provide(adminAuth),
+  Effect.orDie,
+  Effect.map((value) => ({ cookie: `mp_admin=${value}`, origin: ADMIN_ORIGIN })),
+)
+const forgedAuth = () => ({ cookie: "mp_admin=v1.9999999999999.00000000000000000000000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", origin: ADMIN_ORIGIN })
 
 const receipt = (origin: ReturnType<typeof harness>, id: string, token?: string) => origin.call(new Request(
   `https://monitor.naufaldi.com/api/laporan/status?id=${id}`,
@@ -157,7 +168,7 @@ it.effect("new private receipts follow persisted decisions without leaking repor
   for (const [action, status] of [[null, "pending"], ["approve", "reviewed"], ["takedown", "rejected"]] as const) {
     if (action != null) {
       const decision = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-        method: "POST", headers: auth(), body: JSON.stringify(action === "approve" ? { id, action, evidence: "none" } : { id, action, note: "private-internal-note" }),
+        method: "POST", headers: yield* auth(), body: JSON.stringify(action === "approve" ? { id, action, evidence: "none" } : { id, action, note: "private-internal-note" }),
       }))
       assert.strictEqual(decision.status, 200)
     }
@@ -196,7 +207,7 @@ it.effect("submission retries cannot replace or disclose the existing receipt se
   const first = yield* bodyOf(yield* post(origin, id))
   const token = String(first.receiptToken)
   yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-    method: "POST", headers: auth(), body: JSON.stringify({ id, action: "approve", evidence: "none" }),
+    method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "none" }),
   }))
   const stored = origin.cell("SELECT receipt_token_hash, price FROM laporan_warga WHERE id = ?", id)
   const second = yield* bodyOf(yield* post(origin, id, { price: 90000 }))
@@ -248,15 +259,6 @@ it.effect("schema.sql and the worker migration share the laporan_warga statement
     assert.strictEqual(lifecycle.rules[0]?.conditions.prefix, "decided/")
     assert.strictEqual(lifecycle.rules[0]?.deleteObjectsTransition.condition.maxAge, 2592000)
     assert.strictEqual(JSON.stringify(lifecycle).includes("pending/"), false)
-  }),
-)
-
-it.effect("the admin secret matches only the full bearer value", () =>
-  Effect.sync(() => {
-    assert.strictEqual(bearerMatches(null, SECRET), false)
-    assert.strictEqual(bearerMatches(`Bearer ${SECRET}`, "short"), false)
-    assert.strictEqual(bearerMatches("Bearer nope-nope-nope-nope-nope-nope", SECRET), false)
-    assert.strictEqual(bearerMatches(`Bearer ${SECRET}`, SECRET), true)
   }),
 )
 
@@ -323,13 +325,13 @@ it.effect("the public payload is reviewed rows only and admin calls need the sec
     const locked = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue"))
     assert.strictEqual(locked.status, 401)
     const wrong = yield* origin.call(
-      new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: auth("z".repeat(32)) }),
+      new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: forgedAuth() }),
     )
     assert.strictEqual(wrong.status, 401)
     const approve = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id: reviewedId, action: "approve", evidence: "board" }),
       }),
     )
@@ -337,7 +339,7 @@ it.effect("the public payload is reviewed rows only and admin calls need the sec
     const reject = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id: rejectedId, action: "reject", note: "bukan harga" }),
       }),
     )
@@ -373,7 +375,7 @@ it.effect("approve moves the object, a repeat is a no-op, and a bad transition i
     const approve = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
       }),
     )
@@ -389,7 +391,7 @@ it.effect("approve moves the object, a repeat is a no-op, and a bad transition i
     const again = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "approve", evidence: "none" }),
       }),
     )
@@ -401,7 +403,7 @@ it.effect("approve moves the object, a repeat is a no-op, and a bad transition i
     const conflict = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "reject", note: "salah" }),
       }),
     )
@@ -425,8 +427,9 @@ it.effect("a failed decision write leaves the pending photo available for retry"
     const id = "77777777-7777-4777-8777-777777777777"
     yield* post(origin, id, { photo: true })
     origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([1, 2, 3]))
+    const headers = yield* auth()
     const approve = () => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers: auth(), body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
+      method: "POST", headers, body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
     }))
 
     origin.raw.exec("CREATE TRIGGER fail_review BEFORE UPDATE OF reviewed_at ON laporan_warga BEGIN SELECT RAISE(ABORT, 'write failed'); END;")
@@ -451,7 +454,7 @@ it.effect("a missing pending object still decides and clears the photo key", () 
     const response = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "reject", note: "foto hilang" }),
       }),
     )
@@ -473,7 +476,7 @@ it.effect("takedown rejects the row, rewrites the object, and hides the photo", 
     yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "approve", evidence: "board" }),
       }),
     )
@@ -482,7 +485,7 @@ it.effect("takedown rejects the row, rewrites the object, and hides the photo", 
     const takedown = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "takedown", note: "tarik" }),
       }),
     )
@@ -500,7 +503,7 @@ it.effect("takedown rejects the row, rewrites the object, and hides the photo", 
     const repeat = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id, action: "takedown", note: "lagi" }),
       }),
     )
@@ -522,7 +525,7 @@ it.effect("the queue is oldest first and names a missing PIHPS hint", () =>
       "INSERT INTO prices_daily (date, commodity_id, region_code, level, price, source_id) VALUES ('2026-10-08', 'beras', '32', 'eceran', 14000, 'pihps')",
     )
     const response = yield* origin.call(
-      new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: auth() }),
+      new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() }),
     )
     const items = ((yield* bodyOf(response)).items as Array<Record<string, unknown>>)
     assert.strictEqual(items[0]?.id, older)
@@ -543,7 +546,7 @@ it.effect("hasPhoto flips off after 30 days and older pages stay reachable", () 
     yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id: oldId, action: "approve", evidence: "receipt" }),
       }),
     )
@@ -552,7 +555,7 @@ it.effect("hasPhoto flips off after 30 days and older pages stay reachable", () 
     yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/decide", {
         method: "POST",
-        headers: auth(),
+        headers: yield* auth(),
         body: JSON.stringify({ id: newId, action: "approve", evidence: "none" }),
       }),
     )
@@ -600,5 +603,69 @@ it.effect("a photo submit without signing credentials inserts nothing", () =>
     const response = yield* post(origin, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", { photo: true })
     assert.strictEqual(response.status, 503)
     assert.strictEqual(origin.count("laporan_warga"), 0)
+  }),
+)
+
+it.effect("reviewed history filters accepted and rejected decisions with their notes", () =>
+  Effect.gen(function* () {
+    const origin = harness(false)
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T01:00:00.000Z"))
+    const acceptedId = "88888888-8888-4888-8888-888888888881"
+    const rejectedId = "88888888-8888-4888-8888-888888888882"
+    const withdrawnId = "88888888-8888-4888-8888-888888888883"
+    for (const id of [acceptedId, rejectedId, withdrawnId]) yield* post(origin, id)
+    const headers = yield* auth()
+    const decide = (body: Record<string, unknown>) => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
+      method: "POST", headers, body: JSON.stringify(body),
+    }))
+    yield* decide({ id: acceptedId, action: "approve", evidence: "receipt" })
+    yield* decide({ id: withdrawnId, action: "approve", evidence: "board" })
+    yield* TestClock.adjust("1 hour")
+    yield* decide({ id: rejectedId, action: "reject", note: "foto tidak jelas" })
+    yield* decide({ id: withdrawnId, action: "takedown", note: "harga salah ketik" })
+    const page = (query: string) => origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
+    const ids = (body: Record<string, unknown>) => (body.rows as Array<Record<string, unknown>>).map((row) => row.id)
+    assert.deepStrictEqual(ids(yield* bodyOf(yield* page(""))), [acceptedId])
+    assert.deepStrictEqual(ids(yield* bodyOf(yield* page("?status=reviewed"))), [acceptedId])
+    const rejected = yield* bodyOf(yield* page("?status=rejected"))
+    assert.deepStrictEqual([...ids(rejected)].sort(), [rejectedId, withdrawnId].sort())
+    const notes = (rejected.rows as Array<Record<string, unknown>>).map((row) => row.reviewNote).sort()
+    assert.deepStrictEqual(notes, ["foto tidak jelas", "harga salah ketik"])
+    for (const row of rejected.rows as Array<Record<string, unknown>>) assert.strictEqual(row.reviewedAt, "2026-10-08T02:00:00.000Z")
+    assert.strictEqual((yield* page("?status=pending")).status, 400)
+  }),
+)
+
+
+it.effect("history cursors only continue the decision filter that issued them", () =>
+  Effect.gen(function* () {
+    const origin = harness(false)
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T01:00:00.000Z"))
+    const headers = yield* auth()
+    const decide = (body: Record<string, unknown>) => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
+      method: "POST", headers, body: JSON.stringify(body),
+    }))
+    for (let index = 0; index < 21; index++) {
+      const id = `99999999-9999-4999-8999-${String(index).padStart(12, "0")}`
+      yield* post(origin, id)
+      yield* TestClock.adjust("1 minute")
+      yield* decide({ id, action: "approve", evidence: "none" })
+    }
+    const rejectedIds = ["99999999-9999-4999-8999-100000000001", "99999999-9999-4999-8999-100000000002"]
+    for (const id of rejectedIds) {
+      yield* post(origin, id)
+      yield* TestClock.adjust("1 minute")
+      yield* decide({ id, action: "reject", note: "contoh" })
+    }
+    const page = (query: string) => origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
+    const accepted = yield* bodyOf(yield* page("?status=reviewed"))
+    const cursor = String(accepted.nextCursor)
+    assert.notStrictEqual(accepted.nextCursor, null)
+    assert.strictEqual((yield* page(`?status=rejected&cursor=${encodeURIComponent(cursor)}`)).status, 400)
+    const older = yield* page(`?status=reviewed&cursor=${encodeURIComponent(cursor)}`)
+    assert.strictEqual(older.status, 200)
+    assert.strictEqual(((yield* bodyOf(older)).rows as unknown[]).length, 1)
+    const rejected = yield* bodyOf(yield* page("?status=rejected"))
+    assert.strictEqual((rejected.rows as unknown[]).length, 2)
   }),
 )

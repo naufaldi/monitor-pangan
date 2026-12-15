@@ -5,6 +5,7 @@ export { MarketAwning, MarketBrand, priceBoardClass } from "./market.tsx"
 export { color } from "./tokens.ts"
 export type { ColorToken } from "./tokens.ts"
 export { ChevronBadge, FieldInput, FieldSelect, FileInput, fieldTriggerClass } from "./field.tsx"
+export { Checkbox } from "./checkbox.tsx"
 export { SegmentedControl } from "./segmented.tsx"
 export type { SegmentedOption } from "./segmented.tsx"
 export {

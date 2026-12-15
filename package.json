@@ -17,6 +17,7 @@
     "build": "pnpm generate-routes && vite build && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/stamp-social-html.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "admin:credential": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/admin-credential.mjs",
     "test": "vitest run",
     "scrape": "node scripts/scrape-panelharga.mjs",
     "scrape:pihps": "node scripts/scrape-pihps.mjs",

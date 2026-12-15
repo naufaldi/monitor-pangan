@@ -44,7 +44,6 @@ it.effect("server and lost-response outcomes render reconciliation through the a
           let reloads = 0
           const controller = createDecisionController()
           yield* controller.decide({
-            secret: "synthetic-secret",
             scope: "pending",
             body: { id: "report-a", action: "approve", evidence: "none" },
             onReject: () => assert.fail("must not reject session"),

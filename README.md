@@ -23,7 +23,8 @@ jalur data terpisah.
   Tautan tanda terima privat menampilkan status menunggu, ditinjau, atau ditolak.
   Simpan tautan tersebut; siapa pun yang memilikinya dapat melihat status.
   Tautan ini tidak memberi akses ke foto, alias, atau catatan internal moderator.
-- `/admin` adalah meja moderasi dengan autentikasi terpisah. Laporan warga tidak
+- `/admin` adalah meja moderasi privat untuk satu pemilik (email dan kata sandi,
+  lihat [docs/operations/admin.md](docs/operations/admin.md)). Laporan warga tidak
   pernah menjadi harga PIHPS atau masukan perhitungan Daya Beli.
 
 Harga PIHPS adalah pengamatan resmi yang dipublikasikan sumber, bukan survei

@@ -124,6 +124,7 @@ export class LaporanStore extends Context.Tag("LaporanStore")<
     readonly reviewedPage: (
       cursor: string | null,
       nowMs: number,
+      status: "reviewed" | "rejected",
     ) => Effect.Effect<{ rows: readonly AdminRecord[]; nextCursor: string | null }, CursorRejected | LaporanStoreError>
     readonly decide: (
       body: DecideBody,
@@ -182,14 +183,15 @@ const asEvidence = (value: string | null): Evidence | null => {
   }
 }
 
-const encodeCursor = (primary: string, id: string): string => {
-  const bytes = new TextEncoder().encode(JSON.stringify({ primary, id }))
+/** `scope` binds a cursor to the list that issued it, so it cannot skip rows in another filter. */
+const encodeCursor = (primary: string, id: string, scope?: string): string => {
+  const bytes = new TextEncoder().encode(JSON.stringify(scope == null ? { primary, id } : { primary, id, scope }))
   let binary = ""
   for (const byte of bytes) binary += String.fromCharCode(byte)
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")
 }
 
-const decodeCursor = (cursor: string) =>
+const decodeCursor = (cursor: string, scope?: string) =>
   Effect.gen(function* () {
     const json = yield* Effect.try({
       try: () => {
@@ -205,6 +207,8 @@ const decodeCursor = (cursor: string) =>
     const primary = "primary" in json ? json.primary : undefined
     const id = "id" in json ? json.id : undefined
     if (typeof primary !== "string" || typeof id !== "string") return yield* Effect.fail(new CursorRejected())
+    const issuedFor = "scope" in json ? json.scope : undefined
+    if (issuedFor !== scope) return yield* Effect.fail(new CursorRejected())
     return { primary, id }
   })
 
@@ -485,17 +489,18 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       })
     })
 
-  const reviewedPage = (cursor: string | null, nowMs: number) =>
+  const reviewedPage = (cursor: string | null, nowMs: number, status: "reviewed" | "rejected") =>
     Effect.gen(function* () {
       yield* ready
-      const decoded = cursor == null ? null : yield* decodeCursor(cursor)
+      const decoded = cursor == null ? null : yield* decodeCursor(cursor, `admin-${status}`)
       const out = yield* run<DbRow>(
         `SELECT id, commodity_id, outlet, price, place_code, seen_on, alias, photo_key, status, evidence, submitted_at, reviewed_at, review_note
          FROM laporan_warga
-         WHERE status = 'reviewed'
+         WHERE status = ?
            AND (? IS NULL OR reviewed_at < ? OR (reviewed_at = ? AND id < ?))
          ORDER BY reviewed_at DESC, id DESC
          LIMIT ?`,
+        status,
         decoded?.primary ?? null,
         decoded?.primary ?? null,
         decoded?.primary ?? null,
@@ -510,7 +515,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       })
       const last = page[page.length - 1]
       const nextCursor =
-        extra != null && last != null && last.reviewed_at != null ? encodeCursor(last.reviewed_at, last.id) : null
+        extra != null && last != null && last.reviewed_at != null ? encodeCursor(last.reviewed_at, last.id, `admin-${status}`) : null
       return { rows, nextCursor }
     })
 

@@ -61,6 +61,13 @@ pnpm test        # vitest run
 pnpm dev --port 3001
 ```
 
+## Environment variables
+
+The repo is public: no SOPS file, no `.dev.vars` or values in git. Worker secrets are set with `wrangler secret put`; local values live in the gitignored `.dev.vars`. Details in `docs/operations/admin.md` and `DATA_SOURCES.md`.
+
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (from `pnpm --silent admin:credential`), `ADMIN_SESSION_SECRET` (32+ characters): owner sign-in for `/admin`. `ADMIN_LOGIN_LIMITER` is a rate-limit binding in `wrangler.toml`.
+- `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: citizen report submission and photo upload. `R2_BUCKET_NAME` is a plain var.
+
 ## Effect Conventions
 
 Effect is a runtime dependency. Before changing Effect code, read the effect-ts skill + nearby source.
