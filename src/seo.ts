@@ -1,5 +1,5 @@
 /** Browser chrome color. Matches `--color-canvas` in `packages/ui/src/tokens.css`. */
-export const THEME_COLOR = "#f4f5f0"
+export const THEME_COLOR = "#fff6de"
 
 export const SITE_ORIGIN = "https://monitor.naufaldi.com"
 

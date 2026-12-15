@@ -1,24 +1,48 @@
 @custom-variant dark (&:is(.dark *));
 
+@font-face {
+  font-family: "DM Sans";
+  src: url("./market/dm-sans.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Knewave;
+  src: url("./market/knewave.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("./market/barlow-condensed-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.153 0.006 107.1);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.153 0.006 107.1);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.58 0.031 107.3);
-  --border: #e4e6df;
-  --input: #e4e6df;
-  --ring: #1a1c16;
+  --background: var(--color-canvas);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper);
+  --card-foreground: var(--color-ink);
+  --muted: #f5edcf;
+  --muted-foreground: var(--color-slate);
+  --border: var(--color-hairline);
+  --input: var(--color-hairline);
+  --ring: #004fb0;
   --z-toolbar: 40;
   --z-menu: 50;
-  --radius: 0.625rem;
+  --radius: 0.4375rem;
   --duration-reveal: 180ms;
   --duration-dismiss: 120ms;
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: Knewave, "DM Sans", sans-serif;
+  --font-price: "Barlow Condensed", "DM Sans", sans-serif;
+  --shadow-board: 0 4px var(--color-ink);
   --ease-control: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-reveal: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-glyph-rise: glyph-rise var(--duration-reveal) var(--ease-reveal);
@@ -46,23 +70,71 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-canvas: #f4f5f0;
-  --color-paper: #ffffff;
-  --color-ink: #1a1c16;
-  --color-slate: #5c6358;
-  --color-hairline: #e4e6df;
-  --color-ember: #dc2626;
-  --color-ember-soft: #fef2f2;
+  --color-canvas: #fff6de;
+  --color-paper: #fffbed;
+  --color-ink: #123f30;
+  --color-slate: #505940;
+  --color-hairline: #b6b296;
+  --color-ember: #a92d18;
+  --color-ember-soft: #ffe9df;
   --color-heat: #f97316;
   --color-heat-soft: #fff1e6;
   --color-gold: #eab308;
   --color-gold-soft: #fdf8e6;
   --color-leaf: #00bd7d;
   --color-leaf-soft: #e7f6ef;
-  --color-leaf-deep: #00714c;
-  --color-selected: #e9ebe3;
+  --color-leaf-deep: #106344;
+  --color-selected: #ffedba;
+  --color-highlight: #ffd14a;
+  --color-chili: #be341d;
+  --color-water: #d5eae2;
+  --color-plot-gap: #1a1c16;
+  --color-plot-flat: #ffffff;
+  --color-plot-high: #dc2626;
+  --color-plot-low: #00714c;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  body {
+    background-image: linear-gradient(color-mix(in srgb, var(--color-canvas) 94%, transparent) 0 100%), url("./market/grain.png");
+    background-blend-mode: normal, multiply;
+  }
+}
+
+@layer components {
+  .market-board > [data-slot="button"]::before {
+    content: "";
+    position: absolute;
+    inset: -1px -1px 0 0;
+    border-block-end: 1px dashed var(--color-hairline);
+    border-inline-start: 1px dashed var(--color-hairline);
+    pointer-events: none;
+  }
+
+  .market-awning {
+    --stripe: clamp(2rem, 5vw, 3.25rem);
+    height: calc(var(--stripe) * 0.37);
+    background: repeating-linear-gradient(90deg, var(--color-chili) 0 var(--stripe), var(--color-selected) var(--stripe) calc(2 * var(--stripe)));
+    mask: radial-gradient(ellipse 50% 100% at top, black 98%, transparent) 0 0 / var(--stripe) 100%;
+  }
+
+  .market-accent {
+    position: relative;
+    display: inline-block;
+    color: var(--color-chili);
+    rotate: -2deg;
+  }
+
+  .market-accent::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -0.12em;
+    height: 0.17em;
+    background: currentColor;
+    clip-path: polygon(0 42%, 20% 12%, 56% 0%, 96% 41%, 100% 80%, 79% 64%, 88% 86%, 43% 56%, 3% 94%);
+  }
 }

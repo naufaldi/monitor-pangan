@@ -25,6 +25,7 @@ export const rowActionClass = cn(
 
 type PageHeaderProps = {
   title: string
+  accent?: string
   description?: ReactNode
   actions?: ReactNode
   /** Toolbar-first pages keep the heading for screen readers only. */
@@ -32,11 +33,13 @@ type PageHeaderProps = {
 }
 
 /** One h2 per route, the same size everywhere. */
-export function PageHeader({ title, description, actions, visuallyHidden = false }: PageHeaderProps) {
+export function PageHeader({ title, accent, description, actions, visuallyHidden = false }: PageHeaderProps) {
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-3", visuallyHidden && "sr-only")}>
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-bold">{title}</h2>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h2 className="font-display text-3xl leading-tight font-normal tracking-tight text-balance wrap-anywhere sm:text-[2.875rem]">
+          {title}{accent && <> <span className="market-accent">{accent}</span></>}
+        </h2>
         {description != null ? <p className="text-sm text-slate">{description}</p> : null}
       </div>
       {actions}
@@ -54,7 +57,7 @@ type SectionHeaderProps = {
 export function SectionHeader({ title, description, className }: SectionHeaderProps) {
   return (
     <div className={cn("min-w-0", className)}>
-      <h2 className="text-base font-bold">{title}</h2>
+      <h2 className="font-display text-xl leading-snug font-normal tracking-tight wrap-anywhere sm:text-2xl">{title}</h2>
       {description != null ? <p className="text-sm text-slate">{description}</p> : null}
     </div>
   )

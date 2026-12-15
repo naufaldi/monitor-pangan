@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { Comparison, Panel, SearchInput, SegmentedControl, StatusMessage, cn, rowActionClass, selectedDetailRowClass, selectedRowClass, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
 import { formatDateShort, formatPct, formatPrice } from "#/lib/format.ts"
 import { nationalComparison } from "#/lib/national-comparison.ts"
+import { provinceFill } from "#/lib/province-fill.ts"
 import { revealScrollLeft } from "#/lib/nav-scroll.ts"
 import type { PriceUnit } from "#/data/catalog.ts"
 
@@ -17,6 +18,7 @@ type PriceTableProps = {
   rows: TableRow[]
   unit: PriceUnit
   average: number | null
+  initialSort?: SortKey
   selectedCode: string | null
   onSelect: (code: string) => void
   /** Compact result shown directly under the selected row, or above the table while a search hides that row. */
@@ -52,19 +54,20 @@ export function PriceTable({
   rows,
   unit,
   average,
+  initialSort = "price-desc",
   selectedCode,
   onSelect,
   selectedDetail,
 }: PriceTableProps) {
   const [query, setQuery] = useState("")
-  const [sort, setSort] = useState<SortKey>("price-desc")
+  const [sort, setSort] = useState<SortKey>(initialSort)
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // Runs after the router restores remembered scroll positions on back/forward.
     const frame = requestAnimationFrame(() => revealSelectedRow(scrollerRef.current))
     return () => cancelAnimationFrame(frame)
-  }, [selectedCode])
+  }, [selectedCode, sort, query])
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -80,46 +83,47 @@ export function PriceTable({
 
   return (
     <Panel
+      className="min-w-0 self-start"
       title={`Harga ${commodityName} per provinsi`}
       description={
         <span className="tabular-nums">
           {formatDateShort(date)} · {tableCoverage(visible, rows.length)}
         </span>
       }
-      toolbar={
-        <>
+      headerExtra={
+        <div className="grid w-full gap-2">
           <SearchInput
             label="Cari provinsi"
             value={query}
             onValueChange={setQuery}
             placeholder="Cari provinsi…"
-            className="sm:w-56"
           />
           <SegmentedControl
             label="Urutkan"
             options={[
-              { value: "price-desc", label: "Termahal" },
               { value: "price-asc", label: "Termurah" },
+              { value: "price-desc", label: "Termahal" },
               { value: "name", label: "Nama A–Z" },
             ] as const}
             value={sort}
             onChange={setSort}
-            className="grid w-full grid-cols-3 sm:flex sm:w-auto"
+            className="grid w-full grid-cols-3"
+            itemClassName="px-1"
           />
-        </>
+        </div>
       }
     >
       {selectedCode != null && selectedDetail != null && !visible.some((row) => row.regionCode === selectedCode) ? (
         // The selected row is filtered out by the search; its result and link stay with the table instead of vanishing.
         <div className={cn(selectedDetailRowClass, "border-b border-hairline px-4 py-3")}>{selectedDetail}</div>
       ) : null}
-      <div ref={scrollerRef} className="max-h-[480px] overflow-auto">
+      <div ref={scrollerRef} className="@container max-h-[480px] overflow-auto">
         <table className={tableClass}>
           <thead className="sticky top-0">
             <tr>
               <th className={thClass("start")}>Provinsi</th>
-              <th className={thClass("end")}>Harga<span aria-hidden="true" className="sm:hidden"> · vs nasional</span></th>
-              <th className={thClass("end", "hidden sm:table-cell")}>vs nasional</th>
+              <th className={thClass("end")}>Harga<span className="@lg:hidden"> · vs nasional</span></th>
+              <th className={thClass("end", "hidden @lg:table-cell")}>vs nasional</th>
             </tr>
           </thead>
           <tbody>
@@ -145,17 +149,22 @@ export function PriceTable({
                     selected && selectedRowClass,
                   )}
                 >
-                  <td className={tdClass("start", "font-medium")}>{r.name}</td>
+                  <td className={tdClass("start", "font-medium")}>
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: provinceFill(price, average).fillColor }} />
+                      {r.name}
+                    </span>
+                  </td>
                   <td className={tdClass("end", "font-semibold")}>
                     {missing ? "Tidak ada data" : formatPrice(price, unit)}
                     {comparison != null ? (
-                      <span className="relative block text-xs sm:hidden">
+                      <span className="relative block text-xs @lg:hidden">
                         <span className="sr-only">vs nasional </span>
                         <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
                       </span>
                     ) : null}
                   </td>
-                  <td className={tdClass("end", "hidden sm:table-cell")}>
+                  <td className={tdClass("end", "hidden @lg:table-cell")}>
                     {comparison == null ? (
                       <span className="text-slate">—</span>
                     ) : (

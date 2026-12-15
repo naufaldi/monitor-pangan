@@ -1,11 +1,12 @@
-import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router"
-import { Badge } from "@monitor-pangan/ui"
+import { HeadContent, Link, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router"
+import { Badge, MarketAwning, MarketBrand, PageHeader, PageShell, buttonClass, focusRing } from "@monitor-pangan/ui"
 import { Navbar } from "../components/Navbar.tsx"
 import { PriceFreshness } from "../components/PriceFreshness.tsx"
 import { isOfficialPricePath } from "../data/health-client.ts"
 import { useDataBadge, useVintage, VintageProvider } from "../data/vintage.tsx"
 import { dataBadgeTone, latestLiveDate, provider } from "../data/provider.ts"
 import { homeSelectedDate, parseHomeSearch } from "../lib/commodity-search.ts"
+import { formatDateShort } from "../lib/format.ts"
 import { seoLinks, seoMeta, seoScripts, THEME_COLOR } from "../seo.ts"
 import appCss from "../styles.css?url"
 
@@ -43,26 +44,26 @@ function Shell() {
   const badge = useDataBadge(homeDate)
   const pihpsBadge = isOfficialPricePath(pathname)
   return (
-    <div className="min-h-svh bg-canvas text-ink">
-      <header className="border-b border-hairline bg-paper">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
-          <div>
-            <h1 className="text-xl font-bold">Monitor Pangan</h1>
-            <p className="text-sm text-slate">
-              Harga pangan strategis Indonesia per provinsi
-            </p>
-          </div>
+    <div className="min-h-svh text-ink">
+      <MarketAwning />
+      <header className="mx-auto w-full max-w-6xl px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <h1>
+            <Link to="/" className={focusRing}><MarketBrand /></Link>
+          </h1>
           {pihpsBadge ? (
-            <Badge tone={dataBadgeTone(badge)} className="ml-auto">
-              {badge}
+            <Badge tone={dataBadgeTone(badge)}>
+              {homeDate && dataBadgeTone(badge) === "neutral"
+                ? <><span className="sm:hidden"><span className="sr-only">PIHPS eceran · </span>{formatDateShort(homeDate)}</span><span className="hidden sm:inline">{badge}</span></>
+                : badge}
             </Badge>
           ) : null}
         </div>
-        <div className="mx-auto w-full max-w-6xl px-4 pb-4">
+        <div className="border-b-2 border-ink pb-2">
           <Navbar />
         </div>
       </header>
-      {pihpsBadge ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness /></div> : null}
+      {pihpsBadge && pathname !== "/" ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness /></div> : null}
       <Outlet />
     </div>
   )
@@ -70,9 +71,10 @@ function Shell() {
 
 function NotFoundPage() {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-canvas px-4">
-      <p className="text-sm text-slate">Halaman tidak ditemukan.</p>
-    </main>
+    <PageShell className="items-start py-12">
+      <PageHeader title="Halaman tidak ditemukan" description="Periksa alamatnya atau kembali ke peta harga pangan." />
+      <Link to="/" className={buttonClass("primary")}>Kembali ke peta</Link>
+    </PageShell>
   )
 }
 
