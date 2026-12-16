@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { CivilDateSchema } from "#/data/price-schema.ts"
 import { REGION_ROWS } from "#/data/pihps-catalog.ts"
 import { provider } from "#/data/provider.ts"
+import { nationalOnlyCommodity } from "#/data/sp2kp-catalog.ts"
 import { TIMEFRAMES, type TimeframeId } from "./chart-window.ts"
 
 export type CommoditySearch = {
@@ -40,12 +41,28 @@ export function parseOverviewSearch(search: Record<string, unknown>): OverviewSe
   return { ...context, provinsi: context.provinsi ?? DEFAULT_PROVINCE }
 }
 
+/**
+ * Peta also offers the national-only HNT staples, but only while no province is selected: a province
+ * has no HNT price, so a province in the URL wins and the national-only commodity is dropped.
+ */
+export function parseHomeLocationSearch(search: Record<string, unknown>): ProvinceSearch {
+  const context = parseProvinceSearch(search)
+  const national = typeof search.komoditas === "string" ? nationalOnlyCommodity(search.komoditas) : undefined
+  return national != null && context.provinsi == null ? { ...context, komoditas: national.id } : context
+}
+
 /** Home alone owns a selectable civil-date search parameter. */
 export function parseHomeSearch(search: Record<string, unknown>, dates: readonly string[] = provider.dates()): HomeSearch {
-  const commodity = parseProvinceSearch(search)
+  const commodity = parseHomeLocationSearch(search)
   return Schema.is(CivilDateSchema)(search.tanggal) && dates.includes(search.tanggal)
     ? { ...commodity, tanggal: search.tanggal }
     : commodity
+}
+
+/** Choosing a province, or going back to national (null), clears a commodity that has no price there. */
+export function selectHomeProvince<S extends HomeSearch>(search: S, code: string | null): S {
+  const national = code != null && nationalOnlyCommodity(search.komoditas) != null
+  return { ...search, provinsi: code ?? undefined, ...(national ? { komoditas: undefined } : {}) }
 }
 
 export function homeSelectedDate(search: HomeSearch, dates: readonly string[], latest: string): string {

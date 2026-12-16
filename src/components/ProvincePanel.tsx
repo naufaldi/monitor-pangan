@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Comparison, Delta, PriceTag, SectionHeader, Stat, StatList, StatusMessage, cardClass } from "@monitor-pangan/ui"
+import { Button, Comparison, Delta, PriceTag, SectionHeader, Stat, StatList, StatusMessage, cardClass } from "@monitor-pangan/ui"
 import { formatDateShort, formatPct, formatPrice, formatRupiah } from "#/lib/format.ts"
 import { nationalComparison, nationalComparisonText } from "#/lib/national-comparison.ts"
 import { changeCopy } from "#/lib/price-tag.ts"
@@ -9,6 +9,8 @@ import { CommodityArt, hasCommodityArt } from "./CommodityArt.tsx"
 
 type ProvincePanelProps = {
   action?: ReactNode
+  /** Clears the selected province, back to the national view. */
+  onNational?: () => void
   commodityId?: string
   commodityName: string
   provinceName: string | null
@@ -57,6 +59,7 @@ function coverageNote(change: SurveyChange | null | undefined): string | null {
 /** Price tag for the selected province, or the national summary, with the change since the previous survey. */
 export function ProvincePanel({
   action,
+  onNational,
   commodityId,
   commodityName,
   provinceName,
@@ -76,6 +79,7 @@ export function ProvincePanel({
       <Stat label="Termahal" value={formatPrice(max, unit)} hint="antarprovinsi" />
     </StatList>
   )
+  const national = onNational == null ? null : <Button variant="rect" className="mt-3" onClick={onNational}>Kembali ke nasional</Button>
   const changeNode = (scopeName: string) => change == null ? null : <ChangeLine change={change} unit={unit} scopeName={scopeName} settleKey={settleKey} />
 
   if (provinceName == null) {
@@ -121,7 +125,7 @@ export function ProvincePanel({
         <StatusMessage tone="empty" title="Tidak ada data" bare className="mt-3 px-0 py-0">
           Provinsi ini tidak disurvei PIHPS pada tanggal ini, atau sumbernya kosong.
         </StatusMessage>
-        {action}
+        <div className="flex flex-wrap gap-2">{action}{national}</div>
       </aside>
     )
   }
@@ -148,7 +152,7 @@ export function ProvincePanel({
             {formatPct(comparison.pct)} vs rata-rata nasional {formatPrice(average, unit)} pada tanggal yang sama
           </p>
         </> : null}
-        {action}
+        <div className="flex flex-wrap gap-2">{action}{national}</div>
       </>}
     />
   )

@@ -131,10 +131,12 @@ type ListboxOptionProps = {
   selected: boolean
   onSelect: () => void
   children: ReactNode
+  /** Short qualifier after the name, such as a scope; part of the option's accessible name. */
+  hint?: string
 }
 
 /** One row in a field menu. Renders its own <li>. */
-export function ListboxOption({ selected, onSelect, children }: ListboxOptionProps) {
+export function ListboxOption({ selected, onSelect, children, hint }: ListboxOptionProps) {
   return (
     <li role="presentation">
       <button type="button" role="option" aria-selected={selected} onClick={onSelect} className={listboxOptionClass(selected)}>
@@ -151,6 +153,7 @@ export function ListboxOption({ selected, onSelect, children }: ListboxOptionPro
           <path d="m3 8.5 3.5 3.5L13 4.5" />
         </svg>
         <span className="min-w-0 flex-1 truncate">{children}</span>
+        {hint != null ? <span className="shrink-0 text-xs font-normal text-slate">{hint}</span> : null}
       </button>
     </li>
   )
