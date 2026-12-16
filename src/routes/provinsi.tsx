@@ -4,7 +4,7 @@ import { Button, Card, FieldSelect, PageHeader, PageShell, Stat, StatList, Statu
 import { DatePicker } from "#/components/DatePicker.tsx"
 import { ProvinceComparison } from "#/components/ProvinceComparison.tsx"
 import { usePriceRequest } from "#/data/price-request.ts"
-import { latestLiveDate, liveSurveyDates, provider } from "#/data/provider.ts"
+import { latestLiveDate, liveSurveyDates, provider } from "#/data/snapshot-provider.ts"
 import { usePageSourceNote, useVintage } from "#/data/vintage.tsx"
 import { parseOverviewSearch } from "#/lib/commodity-search.ts"
 import { formatDateLong, formatDateShort } from "#/lib/format.ts"

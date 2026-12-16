@@ -13,7 +13,7 @@ import {
   latestLiveDate,
   liveSurveyDates,
   provider,
-} from "#/data/provider.ts"
+} from "#/data/snapshot-provider.ts"
 import { UMP_2026, UMP_YEAR } from "#/data/wages.ts"
 import { affordabilityEnds, buildAffordabilityRows } from "#/lib/daya-beli.ts"
 import { parseCommoditySearch } from "#/lib/commodity-search.ts"

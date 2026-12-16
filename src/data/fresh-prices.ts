@@ -7,7 +7,6 @@ import type { FreshPayload } from "./fresh-payload.ts"
 export const STATIC_LIVE_THROUGH = "2026-09-16"
 
 type FreshState = {
-  readonly latestDate: string
   readonly dates: readonly string[]
   readonly prices: Readonly<Record<string, number>>
 }
@@ -16,22 +15,11 @@ let current: FreshState | null = null
 
 /** Merge PIHPS rows newer than the baked snapshot. Empty input clears the overlay. */
 export function applyFreshPrices(payload: FreshPayload): void {
+  const observed = new Set(Object.keys(payload.prices).map((key) => key.substring(0, key.indexOf(":"))))
   const dates = payload.dates
-    .filter(
-      (date) =>
-        date > STATIC_LIVE_THROUGH &&
-        Object.keys(payload.prices).some((key) => key.startsWith(`${date}:`)),
-    )
+    .filter((date) => date > STATIC_LIVE_THROUGH && observed.has(date))
     .sort()
-  if (dates.length === 0) {
-    current = null
-    return
-  }
-  current = {
-    latestDate: dates[dates.length - 1] ?? "",
-    dates,
-    prices: payload.prices,
-  }
+  current = dates.length === 0 ? null : { dates, prices: payload.prices }
 }
 
 /** Drop the overlay so the baked snapshot is authoritative again. */

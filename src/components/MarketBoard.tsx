@@ -1,6 +1,6 @@
 import { Button, Card, CommodityArt, Delta, PageHeader, PriceAmount, priceBoardClass } from "@monitor-pangan/ui"
 import { COMMODITIES } from "#/data/catalog.ts"
-import { isOfficialSurveyDate, isSnapshotLoaded, provider, type Snapshot } from "#/data/provider.ts"
+import { isOfficialSurveyDate, isSnapshotLoaded, provider, type Snapshot } from "#/data/snapshot-provider.ts"
 import { formatDateShort, formatRupiah } from "#/lib/format.ts"
 import { surveyChange, type PreviousSnapshot } from "#/lib/previous-survey.ts"
 

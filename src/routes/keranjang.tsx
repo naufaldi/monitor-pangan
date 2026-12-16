@@ -5,7 +5,7 @@ import { Button, Card, CommodityArt, FieldInput, FieldSelect, PageHeader, PageSh
 import { BasketSummary } from "#/components/BasketSummary.tsx"
 import { basketToSave, browserBasketStorage, clearBasket, loadBasket, restoredQuantities, saveBasket } from "#/data/basket-storage.ts"
 import { usePriceRequest } from "#/data/price-request.ts"
-import { dataBadge, latestLiveDate, liveSurveyDates, provider } from "#/data/provider.ts"
+import { dataBadge, latestLiveDate, liveSurveyDates, provider } from "#/data/snapshot-provider.ts"
 import { usePageSourceNote, useVintage } from "#/data/vintage.tsx"
 import { calculateBasket } from "#/lib/basket.ts"
 import { DEFAULT_PROVINCE, parseProvinceSearch } from "#/lib/commodity-search.ts"
