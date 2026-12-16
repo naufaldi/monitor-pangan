@@ -20,4 +20,7 @@ export const SP2KP_METHOD_FROM = "2026-02-01"
 export const SP2KP_COMMODITIES: readonly Sp2kpCommodity[] = [
   { id: "tepung-terigu", name: "Tepung Terigu", unit: "kg", variantId: 26, kode: "119001" },
   { id: "kedelai-impor", name: "Kedelai Impor", unit: "kg", variantId: 48, kode: "120001" },
+  { id: "ikan-kembung", name: "Ikan Kembung", unit: "kg", variantId: 30, kode: "123001" },
+  { id: "tahu-putih", name: "Tahu Putih", unit: "kg", variantId: 35, kode: "120003" },
+  { id: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", variantId: 36, kode: "120004" },
 ]

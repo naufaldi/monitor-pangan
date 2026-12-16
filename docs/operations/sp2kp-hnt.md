@@ -1,4 +1,4 @@
-# SP2KP HNT operations (national Tepung Terigu and Kedelai Impor)
+# SP2KP HNT operations (national terigu, kedelai impor, ikan kembung, tahu and tempe)
 
 Current code: [`scripts/sp2kp-cli.mjs`](../../scripts/sp2kp-cli.mjs),
 [`scripts/sp2kp-hnt.mjs`](../../scripts/sp2kp-hnt.mjs),
@@ -9,9 +9,10 @@ Use Node 24 and pnpm from the repository root.
 
 ## What this is
 
-A national daily price for two Kemendag SP2KP variants, shown in its own panel on
-Peta: Tepung Terigu (variant 26, kode 119001) and Kedelai Impor (variant 48, kode
-120001). HNT (Harga Nasional Tertimbang) is a weighted national figure in Rp/kg.
+A national daily price for five Kemendag SP2KP variants, shown in its own panel on
+Peta: Tepung Terigu (variant 26, kode 119001), Kedelai Impor (variant 48, kode
+120001), Ikan Kembung (variant 30, kode 123001), Tahu Putih (variant 35, kode
+120003) and Tempe Bungkus (variant 36, kode 120004). HNT (Harga Nasional Tertimbang) is a weighted national figure in Rp/kg.
 It is not the PIHPS provincial map, not the app's derived national average and
 not a market-level or per-region price.
 
@@ -40,7 +41,7 @@ row and import the day again.
 
 ## Commands
 
-Fetch one bounded range for both variants (two keyless requests, 500 ms apart, no
+Fetch one bounded range for every variant (five keyless requests, 500 ms apart, no
 retry):
 
 ```sh
@@ -52,6 +53,9 @@ Plan against an explicit read-only local baseline. Nothing is applied:
 ```sh
 pnpm sp2kp:plan --raw data/raw/sp2kp/hnt-26-2026-12-01_2026-12-15.json \
   --raw data/raw/sp2kp/hnt-48-2026-12-01_2026-12-15.json \
+  --raw data/raw/sp2kp/hnt-30-2026-12-01_2026-12-15.json \
+  --raw data/raw/sp2kp/hnt-35-2026-12-01_2026-12-15.json \
+  --raw data/raw/sp2kp/hnt-36-2026-12-01_2026-12-15.json \
   --existing-db /absolute/path/to/local-d1.sqlite \
   --out data/repairs/sp2kp-2026-12-01_2026-12-15.local.sql
 ```
@@ -132,17 +136,30 @@ supplies the evidence; two different prices for one day are refused.
   but undocumented and unversioned: the path was read from the public dashboard's
   own requests and can move with a deploy. No `Referer`, cookie or token is sent.
 - **Rate limit.** The gateway reports `X-Ratelimit-Limit: 100` per minute. One
-  fetch run makes two requests.
+  fetch run makes five requests.
 - **Method date.** The dashboard footnotes the HNT method "Per Februari 2026" and
   the About page says the earlier national figure used a different mean. Values
   before 2026-02-01 are not stored as HNT.
 - **Level.** SP2KP describes monitoring "di pasar tradisional dan titik pantau
   lainnya". The UI does not call HNT "eceran", because the source does not state
   a retail level for it.
-- **Scope.** Only the national HNT figure for variants 26 and 48 is stored.
+- **Scope.** Only the national HNT figure for variants 26, 48, 30, 35 and 36 is
+  stored. Ikan Tongkol (20), Ikan Bandeng (24) and Ikan Teri (23) have no HNT: the
+  endpoint answers `data: null` for them, so they are not in the catalog. Garam
+  Halus (41) has an HNT series but is not part of this panel.
   Province, kab/kota and market data use other endpoints and other statistics and
   are not imported.
-- **Terms.** No reuse terms or licence were found on the pages inspected.
+- **Terms.** The Satu Data Kemendag terms
+  (https://satudata.kemendag.go.id/syarat-ketentuan, read 16 December 2026) name
+  "Harga pada SP2KP" among the portal's data, declare that data *Data Terbuka*, and
+  allow reuse and commercial use with attribution in the form "Sumber: Portal Satu
+  Data Kementerian Perdagangan (satudata.kemendag.go.id) – [Tahun], diolah kembali
+  oleh …". Those terms govern the portal; the values here come from SP2KP's own
+  public API, which the portal FAQ says it is directly connected to. No separate
+  terms were found on the SP2KP pages inspected. The Peta panel carries that
+  attribution for every variant it shows, dated by the newest survey year shown
+  (or the current year while no observation is shown), ending "diolah kembali
+  oleh Monitor Pangan".
 - **Not verified.** Whether a published past date has ever been revised; whether
   the endpoint keeps working without `Referer` beyond the passes made on 15
   December 2026; any provenance field equivalent to `raw_ref`.

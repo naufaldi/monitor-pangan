@@ -11,10 +11,11 @@ const national = (db: { sqlite: DatabaseSync }, date: string, commodity: string,
   Effect.sync(() => db.sqlite.prepare("INSERT INTO sp2kp_national_prices (date, commodity_id, source_id, price, fetched_at) VALUES (?, ?, 'sp2kp-hnt', ?, '2026-12-15T10:00:00.000Z')")
     .run(date, commodity, price))
 
-it.effect("serves both national variants from its own store and passes unrelated paths through", () => Effect.gen(function* () {
+it.effect("serves every national variant from its own store and passes unrelated paths through", () => Effect.gen(function* () {
   const db = yield* sqliteFixture
   yield* national(db, "2026-12-14", "tepung-terigu", 12724)
   yield* national(db, "2026-12-15", "tepung-terigu", 12727)
+  yield* national(db, "2026-12-15", "ikan-kembung", 44973)
   const layer = sp2kpReadStoreLayer(db.db)
   const response = yield* request("/api/sp2kp/national").pipe(Effect.provide(layer))
   assert.strictEqual(response?.status, 200)
@@ -24,6 +25,9 @@ it.effect("serves both national variants from its own store and passes unrelated
     series: [
       { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: { date: "2026-12-15", price: 12727 }, previous: { date: "2026-12-14", price: 12724 } },
       { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+      { commodityId: "ikan-kembung", name: "Ikan Kembung", unit: "kg", latest: { date: "2026-12-15", price: 44973 }, previous: null },
+      { commodityId: "tahu-putih", name: "Tahu Putih", unit: "kg", latest: null, previous: null },
+      { commodityId: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", latest: null, previous: null },
     ],
   })
   assert.strictEqual(yield* request("/api/sp2kp").pipe(Effect.provide(layer)), null)
@@ -52,6 +56,9 @@ it.effect("hides store failures and malformed store output behind one 500", () =
       series: [
         { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: { date: "2026-12-14", price: 12724 }, previous: { date: "2026-12-15", price: 12727 } },
         { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+        { commodityId: "ikan-kembung", name: "Ikan Kembung", unit: "kg", latest: null, previous: null },
+        { commodityId: "tahu-putih", name: "Tahu Putih", unit: "kg", latest: null, previous: null },
+        { commodityId: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", latest: null, previous: null },
       ],
     } as never),
   })

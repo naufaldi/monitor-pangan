@@ -10,7 +10,7 @@ const USAGE = 'usage: sp2kp-cli.mjs fetch --from YYYY-MM-DD --to YYYY-MM-DD [--o
 const failure = (message) => new Sp2kpError({ message })
 const io = (fn) => Effect.tryPromise({ try: fn, catch: (cause) => failure(`filesystem: ${cause instanceof Error ? cause.message : String(cause)}`) })
 
-/** Two sequential keyless requests, one per variant. A refused response is still stored as evidence. */
+/** Sequential keyless requests, one per variant. A refused response is still stored as evidence. */
 const fetchRun = (options) => Effect.gen(function* () {
   const fetchedAt = yield* timestamp
   return { operation: 'fetch', ...(yield* fetchRange({ from: options.from, to: options.to, outDir: options['out-dir'] ?? 'data/raw/sp2kp', fetchedAt })) }
