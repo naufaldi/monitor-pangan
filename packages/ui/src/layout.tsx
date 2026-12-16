@@ -18,7 +18,7 @@ export const selectedDetailRowClass = "bg-selected shadow-[inset_3px_0_0_var(--c
 export const selectedRowClass = `${selectedDetailRowClass} hover:bg-hairline active:bg-ink/15`
 
 export const rowActionClass = cn(
-  "cursor-pointer hover:bg-muted active:bg-selected transition-[background-color] duration-120 ease-control motion-reduce:transition-none",
+  "cursor-pointer hover:bg-muted active:bg-selected",
   focusRing,
   "focus-visible:outline-offset-[-2px]",
 )

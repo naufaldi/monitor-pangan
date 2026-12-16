@@ -1,4 +1,4 @@
-import { Button, Card, cn, focusRing } from "@monitor-pangan/ui"
+import { Button, Card, ChevronBadge, cn, focusRing } from "@monitor-pangan/ui"
 import { usePriceFreshness, type FreshnessState } from "#/data/vintage.tsx"
 import { formatDateLong } from "#/lib/format.ts"
 import { formatHealthTime } from "#/data/health-copy.ts"
@@ -31,8 +31,20 @@ export function PriceFreshness() {
         </div>
         {!loading || needsRetry ? <Button onClick={retry} disabled={loading}>{needsRetry ? "Coba lagi" : "Periksa lagi"}</Button> : null}
       </div>
-      <details className="text-slate">
-        <summary className={cn("w-fit cursor-pointer py-3 font-medium", focusRing)}>Jadwal dan riwayat pemeriksaan</summary>
+      <details className="disclosure-reveal group text-slate">
+        <summary
+          className={cn(
+            "-mx-2 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-2 py-2 font-medium text-slate",
+            "hover:bg-muted active:bg-selected transition-[background-color] duration-(--duration-hover) ease-control motion-reduce:transition-none",
+            "[&::-webkit-details-marker]:hidden",
+            focusRing,
+          )}
+        >
+          <span>Jadwal dan riwayat pemeriksaan</span>
+          <span aria-hidden="true" className="grid shrink-0 place-items-center transition-[rotate] duration-(--duration-reveal) ease-reveal group-open:rotate-180 motion-reduce:transition-none">
+            <ChevronBadge />
+          </span>
+        </summary>
         <div className="space-y-1 pb-2">
           <p>Pemeriksaan otomatis dijadwalkan Senin–Jumat pukul 14.15 dan 17.15 WIB. Tidak ada pemeriksaan terjadwal pada akhir pekan.</p>
           <p>Tombol periksa memuat ulang harga dan status layanan; tidak menjalankan pengambilan harga dari PIHPS.</p>

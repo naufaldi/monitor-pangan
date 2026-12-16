@@ -11,7 +11,7 @@ export const focusRing =
   "outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 
 export const controlFeedback =
-  "cursor-pointer transition-[scale,background-color,border-color,color] duration-140 ease-control active:scale-[0.96] active:duration-90 motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100"
+  "cursor-pointer transition-[scale,background-color,border-color,color] duration-(--duration-hover) ease-control active:scale-[0.97] active:duration-(--duration-press) motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100"
 
 const lightControlSurface = "not-disabled:hover:border-slate/40 not-disabled:hover:bg-muted not-disabled:active:bg-selected"
 
@@ -56,8 +56,14 @@ export function Button({ variant = "pill", active = false, className, type = "bu
       {...rest}
     >
       {children}
-      {variant === "tile" && active ? (
-        <span aria-hidden="true" className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ink text-xs text-paper sm:top-2 sm:right-2 sm:size-6">✓</span>
+      {variant === "tile" ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ink text-xs text-paper transition-[opacity,scale] motion-reduce:transition-none sm:top-2 sm:right-2 sm:size-6",
+            active ? "scale-100 opacity-100 duration-(--duration-reveal) ease-reveal" : "scale-50 opacity-0 duration-(--duration-dismiss) ease-control",
+          )}
+        >✓</span>
       ) : null}
     </button>
   )

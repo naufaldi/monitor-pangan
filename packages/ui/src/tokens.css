@@ -36,6 +36,8 @@
   --radius: 0.4375rem;
   --duration-reveal: 180ms;
   --duration-dismiss: 120ms;
+  --duration-hover: 140ms;
+  --duration-press: 90ms;
 }
 
 @theme inline {
@@ -113,6 +115,55 @@
     border-block-end: 1px dashed var(--color-hairline);
     border-inline-start: 1px dashed var(--color-hairline);
     pointer-events: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .market-board > [data-slot="button"] img {
+      transition: transform var(--duration-hover) var(--ease-control);
+    }
+
+    .market-board > [data-slot="button"]:hover img {
+      transform: translateY(-2px) scale(1.04) rotate(-1.5deg);
+    }
+  }
+
+  .disclosure-reveal {
+    interpolate-size: allow-keywords;
+  }
+
+  .disclosure-reveal::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--duration-reveal) var(--ease-reveal),
+      opacity var(--duration-reveal) var(--ease-reveal),
+      content-visibility var(--duration-reveal) allow-discrete;
+    transition-behavior: allow-discrete;
+  }
+
+  .disclosure-reveal:not([open])::details-content {
+    transition-duration: var(--duration-dismiss);
+    transition-timing-function: var(--ease-control);
+  }
+
+  .disclosure-reveal[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .market-board > [data-slot="button"] img {
+      transition: none;
+    }
+
+    .market-board > [data-slot="button"]:hover img {
+      transform: none;
+    }
+
+    .disclosure-reveal::details-content {
+      transition: none;
+    }
   }
 
   .market-awning {

@@ -61,9 +61,9 @@ export function ListboxDisclosure({ open, children }: { open: boolean; children:
       inert={!open}
       onKeyDown={onKeyDown}
       className={cardClass("none", cn(
-        "absolute inset-x-0 top-full z-(--z-menu) mt-1 overflow-hidden shadow-lg",
-        "data-closed:hidden data-closed:-translate-y-1 data-closed:opacity-0 starting:-translate-y-1 starting:opacity-0",
-        "transition-[opacity,translate,display] transition-discrete duration-(--duration-reveal) ease-reveal data-closed:duration-(--duration-dismiss) data-closed:ease-control",
+        "absolute inset-x-0 top-full z-(--z-menu) mt-1 origin-top scale-100 overflow-hidden shadow-lg",
+        "data-closed:pointer-events-none data-closed:hidden data-closed:-translate-y-1 data-closed:scale-[0.98] data-closed:opacity-0 starting:-translate-y-1 starting:scale-[0.98] starting:opacity-0",
+        "transition-[opacity,translate,scale,display] transition-discrete duration-(--duration-reveal) ease-reveal data-closed:duration-(--duration-dismiss) data-closed:ease-control",
         "motion-reduce:transition-none",
       ))}
     >
