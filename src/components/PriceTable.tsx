@@ -14,7 +14,8 @@ export type TableRow = {
 
 type PriceTableProps = {
   commodityName: string
-  date: string
+  /** Survey date of the rows, or null when no survey stands behind them. */
+  date: string | null
   rows: TableRow[]
   unit: PriceUnit
   average: number | null
@@ -87,7 +88,7 @@ export function PriceTable({
       title={`Harga ${commodityName} per provinsi`}
       description={
         <span className="tabular-nums">
-          {formatDateShort(date)} · {tableCoverage(visible, rows.length)}
+          {date == null ? null : `${formatDateShort(date)} · `}{tableCoverage(visible, rows.length)}
         </span>
       }
       headerExtra={

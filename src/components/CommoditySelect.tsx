@@ -1,13 +1,22 @@
-import { useId, useMemo } from "react"
+import { useId, useMemo, type ReactNode } from "react"
 import { ChevronBadge, Listbox, ListboxDisclosure, ListboxEmpty, ListboxGroup, ListboxOption, ListboxSearch, fieldTriggerClass, useListboxDisclosure } from "@monitor-pangan/ui"
-import type { Commodity } from "#/data/catalog.ts"
+
+/** One pickable commodity. `hint` qualifies its scope, such as a national-only figure. */
+export type CommodityOption = {
+  readonly id: string
+  readonly name: string
+  readonly group: string
+  readonly hint?: string
+}
 
 type CommoditySelectProps = {
-  commodities: Commodity[]
+  commodities: readonly CommodityOption[]
   value: string
   onChange: (id: string) => void
   /** Empty value means every commodity. Existing callers keep a selected commodity. */
   allowEmpty?: boolean
+  /** One line under the options, such as why some commodities are not offered here. */
+  note?: ReactNode
 }
 
 /** Grouped commodity combobox with search. Scales past the tab strip. */
@@ -16,6 +25,7 @@ export function CommoditySelect({
   value,
   onChange,
   allowEmpty = false,
+  note,
 }: CommoditySelectProps) {
   const { open, query, setQuery, rootRef, triggerRef, searchRef, toggle, close } = useListboxDisclosure()
   const listId = useId()
@@ -25,7 +35,7 @@ export function CommoditySelect({
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const map = new Map<string, Commodity[]>()
+    const map = new Map<string, CommodityOption[]>()
     for (const c of commodities) {
       if (q !== "" && !c.name.toLowerCase().includes(q)) continue
       const list = map.get(c.group)
@@ -83,12 +93,13 @@ export function CommoditySelect({
           {groups.map(([group, items]) => (
             <ListboxGroup key={group} label={group}>
               {items.map((c) => (
-                <ListboxOption key={c.id} selected={c.id === active?.id} onSelect={() => pick(c.id)}>
+                <ListboxOption key={c.id} selected={c.id === active?.id} onSelect={() => pick(c.id)} {...(c.hint != null ? { hint: c.hint } : {})}>
                   {c.name}
                 </ListboxOption>
               ))}
             </ListboxGroup>
           ))}
+          {note != null ? <ListboxEmpty>{note}</ListboxEmpty> : null}
         </Listbox>
       </ListboxDisclosure>
     </div>

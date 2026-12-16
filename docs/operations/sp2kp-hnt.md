@@ -146,7 +146,7 @@ supplies the evidence; two different prices for one day are refused.
 - **Scope.** Only the national HNT figure for variants 26, 48, 30, 35 and 36 is
   stored. Ikan Tongkol (20), Ikan Bandeng (24) and Ikan Teri (23) have no HNT: the
   endpoint answers `data: null` for them, so they are not in the catalog. Garam
-  Halus (41) has an HNT series but is not part of this panel.
+  Halus (41) has an HNT series but is not offered on Peta.
   Province, kab/kota and market data use other endpoints and other statistics and
   are not imported.
 - **Terms.** The Satu Data Kemendag terms
