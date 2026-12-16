@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router"
 import { Effect } from "effect"
 import { Button, PageShell, SectionHeader, StickyToolbar, StatusMessage, buttonClass } from "@monitor-pangan/ui"
@@ -71,97 +71,76 @@ function HomePage() {
     void navigate({ search: (prev) => ({ ...prev, komoditas: id }), resetScroll: false })
   }
   const commodities = useMemo(() => homeCommodityOptions(selectedCode != null), [selectedCode])
-  const commoditySelect = (
-    <div className="min-w-52 flex-1">
-      <CommoditySelect
-        commodities={commodities}
-        value={commodityId}
-        onChange={setCommodityId}
-        {...(selectedCode != null ? { note: NATIONAL_ONLY_NOTE } : {})}
-      />
-    </div>
-  )
   const national = nationalOnlyCommodity(commodityId)
-  const view = { date, dates, rev, provinces, selectedCode, commoditySelect, onSelectProvince: setSelectedCode, onSelectCommodity: setCommodityId }
+  const sourceNote = usePageSourceNote(date)
+  // One request path for both kinds; a national-only staple has no PIHPS snapshot to fetch.
+  const pihpsId = national == null ? commodityId : null
+  const cached = useMemo(
+    () => pihpsId == null ? { snapshot: null } : isSnapshotLoaded(date, pihpsId) ? { snapshot: provider.snapshot(date, pihpsId) } : null,
+    [date, pihpsId, rev],
+  )
+  const load = useCallback(
+    () => fetchSnapshot(date, commodityId).pipe(Effect.map((snapshot): { snapshot: Snapshot | null } => ({ snapshot }))),
+    [date, commodityId],
+  )
+  const { request, retry } = usePriceRequest<{ snapshot: Snapshot | null }>(`${date}:${commodityId}:${rev}`, cached, load)
+  const snapshot = request.status === "ready" ? request.data.snapshot : null
+  const previousDate = previousSurveyDate(dates, date)
+  const previous = usePreviousSnapshot(pihpsId == null ? null : previousDate, commodityId, rev)
+  const backToNational = selectedCode == null ? null : <Button variant="rect" onClick={() => setSelectedCode(null)}>Kembali ke nasional</Button>
 
   return (
     <PageShell>
-      {national == null
-        ? <PihpsHome {...view} commodityId={commodityId} onDate={(next) => {
-          void navigate({ search: (previous) => ({ ...previous, tanggal: next === latestLiveDate() ? undefined : next }) })
-        }} />
-        : <NationalHome {...view} commodity={national} />}
-    </PageShell>
-  )
-}
-
-type HomeView = {
-  date: string
-  dates: string[]
-  rev: number
-  provinces: { code: string; name: string }[]
-  selectedCode: string | null
-  commoditySelect: ReactNode
-  onSelectProvince: (code: string | null) => void
-  onSelectCommodity: (id: string) => void
-}
-
-function HomeFooter({ note }: { note: string | null }) {
-  return (
-    <footer className="pb-6 text-xs text-slate">
-      Peta: GeoJSON indonesia-geodata (MIT). {note == null ? null : `${note} `}Sumber resmi: Panel Harga
-      Badan Pangan Nasional, PIHPS Bank Indonesia, dan SP2KP Kemendag untuk harga nasional HNT.
-    </footer>
-  )
-}
-
-/** PIHPS commodities: national average plus the provincial map and table for one survey date. */
-function PihpsHome({ date, dates, rev, provinces, selectedCode, commoditySelect, onSelectProvince, onSelectCommodity, commodityId, onDate }: HomeView & {
-  commodityId: string
-  onDate: (date: string) => void
-}) {
-  const sourceNote = usePageSourceNote(date)
-  const cached = useMemo(
-    () => isSnapshotLoaded(date, commodityId) ? provider.snapshot(date, commodityId) : null,
-    [date, commodityId, rev],
-  )
-  const load = useCallback(() => fetchSnapshot(date, commodityId), [date, commodityId])
-  const { request, retry } = usePriceRequest(`${date}:${commodityId}:${rev}`, cached, load)
-  const previousDate = previousSurveyDate(dates, date)
-  const previous = usePreviousSnapshot(previousDate, commodityId, rev)
-
-  return (
-    <>
       <MarketBoard
         date={date}
         previousDate={previousDate}
         commodityId={commodityId}
-        current={request.status === "ready" ? request.data : null}
+        current={snapshot}
         previous={previous}
-        onSelect={onSelectCommodity}
+        onSelect={setCommodityId}
       />
       <PriceFreshness />
       <StickyToolbar>
-        {commoditySelect}
-        <DatePicker dates={dates} value={date} onChange={onDate} />
-        <CsvButton file={request.status === "ready" ? snapshotCsv(request.data, provinces, selectedCode) : null} />
+        <div className="min-w-52 flex-1">
+          <CommoditySelect
+            commodities={commodities}
+            value={commodityId}
+            onChange={setCommodityId}
+            {...(selectedCode != null ? { note: NATIONAL_ONLY_NOTE } : {})}
+          />
+        </div>
+        {national == null ? <>
+          <DatePicker
+            dates={dates}
+            value={date}
+            onChange={(next) => {
+              void navigate({ search: (previous) => ({ ...previous, tanggal: next === latestLiveDate() ? undefined : next }) })
+            }}
+          />
+          <CsvButton file={snapshot == null ? null : snapshotCsv(snapshot, provinces, selectedCode)} />
+        </> : null}
       </StickyToolbar>
 
-      {request.status === "loading" ? (
-        <StatusMessage tone="loading" title="Memuat harga…">Mengambil harga PIHPS untuk {formatDateLong(date)}.</StatusMessage>
+      {national != null ? (
+        <NationalHome commodity={national} provinces={provinces} onSelectProvince={setSelectedCode} />
+      ) : request.status === "loading" ? (
+        <StatusMessage tone="loading" title="Memuat harga…" action={backToNational}>Mengambil harga PIHPS untuk {formatDateLong(date)}.</StatusMessage>
       ) : request.status === "error" ? (
         <StatusMessage tone="error" title={request.kind === "coverage" ? "Riwayat harga belum tersedia" : "Harga gagal dimuat"}
-          action={<Button onClick={retry}>Coba lagi</Button>}>
+          action={<><Button onClick={retry}>Coba lagi</Button>{backToNational}</>}>
           {request.kind === "coverage" ? "Cakupan survei untuk pilihan ini belum dapat dipastikan." : "Periksa koneksi lalu coba lagi."}
         </StatusMessage>
-      ) : request.data.pricedCount === 0 ? (
-        <StatusMessage tone="empty" title="Tidak ada data">Survei PIHPS tidak memuat harga untuk tanggal dan komoditas ini.</StatusMessage>
+      ) : snapshot == null || snapshot.pricedCount === 0 ? (
+        <StatusMessage tone="empty" title="Tidak ada data" action={backToNational}>Survei PIHPS tidak memuat harga untuk tanggal dan komoditas ini.</StatusMessage>
       ) : (
-        <HomeSnapshot snapshotKey={request.key} snapshot={request.data} previous={previous} provinces={provinces} selectedCode={selectedCode} onSelect={onSelectProvince} />
+        <HomeSnapshot snapshotKey={request.key} snapshot={snapshot} previous={previous} provinces={provinces} selectedCode={selectedCode} onSelect={setSelectedCode} />
       )}
 
-      <HomeFooter note={request.status === "ready" ? sourceNote : `Tanggal dipilih: ${formatDateLong(date)}. Harga belum dimuat.`} />
-    </>
+      <footer className="pb-6 text-xs text-slate">
+        Peta: GeoJSON indonesia-geodata (MIT). {national != null ? null : request.status === "ready" ? `${sourceNote} ` : `Tanggal dipilih: ${formatDateLong(date)}. Harga belum dimuat. `}Sumber resmi: Panel Harga
+        Badan Pangan Nasional, PIHPS Bank Indonesia, dan SP2KP Kemendag untuk harga nasional HNT.
+      </footer>
+    </PageShell>
   )
 }
 
@@ -169,56 +148,43 @@ function PihpsHome({ date, dates, rev, provinces, selectedCode, commoditySelect,
  * National-only HNT staples: one national price with its own survey date and source. The map and table
  * stay unpainted, since no provincial price exists; picking a province there switches to PIHPS.
  */
-function NationalHome({ date, dates, provinces, commoditySelect, onSelectProvince, onSelectCommodity, commodity }: HomeView & {
+function NationalHome({ commodity, provinces, onSelectProvince }: {
   commodity: Sp2kpCommodity
+  provinces: { code: string; name: string }[]
+  onSelectProvince: (code: string) => void
 }) {
   const today = useToday()
   const { request, retry } = useSp2kpNational()
   const series = request.status === "ready" ? request.data.series.find((item) => item.commodityId === commodity.id) : undefined
   const rows = useMemo(() => provinces.map((province) => ({ regionCode: province.code, name: province.name, price: null })), [provinces])
   return (
-    <>
-      <MarketBoard
-        date={date}
-        previousDate={previousSurveyDate(dates, date)}
-        commodityId={commodity.id}
-        current={null}
-        previous={{ status: "none" }}
-        onSelect={onSelectCommodity}
-      />
-      <PriceFreshness />
-      <StickyToolbar>{commoditySelect}</StickyToolbar>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(23rem,35%)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <SectionHeader title={`Harga ${commodity.name.toLowerCase()}`} />
-            <p className="text-xs text-slate">Harga nasional saja · tanpa data provinsi</p>
-          </div>
-          <MapView snapshotKey={`hnt:${commodity.id}`} prices={rows} average={null} selectedCode={null} onSelect={onSelectProvince} />
-          <NationalHntPrice
-            commodity={commodity}
-            status={request.status}
-            {...(series != null ? { series } : {})}
-            today={today}
-            provinceFallback={COMMODITIES[0]?.name ?? "PIHPS"}
-            onRetry={retry}
-          />
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(23rem,35%)]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionHeader title={`Harga ${commodity.name.toLowerCase()}`} />
+          <p className="text-xs text-slate">Harga nasional saja · tanpa data provinsi</p>
         </div>
-        <PriceTable
-          initialSort="name"
-          commodityName={commodity.name}
-          date={null}
-          rows={rows}
-          unit={commodity.unit}
-          average={null}
-          selectedCode={null}
-          onSelect={onSelectProvince}
+        <MapView snapshotKey={`hnt:${commodity.id}`} prices={rows} average={null} selectedCode={null} onSelect={onSelectProvince} />
+        <NationalHntPrice
+          commodity={commodity}
+          status={request.status}
+          {...(series != null ? { series } : {})}
+          today={today}
+          provinceFallback={COMMODITIES[0]?.name ?? "PIHPS"}
+          onRetry={retry}
         />
       </div>
-
-      <HomeFooter note={null} />
-    </>
+      <PriceTable
+        initialSort="name"
+        commodityName={commodity.name}
+        date={null}
+        rows={rows}
+        unit={commodity.unit}
+        average={null}
+        selectedCode={null}
+        onSelect={onSelectProvince}
+      />
+    </div>
   )
 }
 
