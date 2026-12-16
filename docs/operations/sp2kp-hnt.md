@@ -2,6 +2,9 @@
 
 Current code: [`scripts/sp2kp-cli.mjs`](../../scripts/sp2kp-cli.mjs),
 [`scripts/sp2kp-hnt.mjs`](../../scripts/sp2kp-hnt.mjs),
+[`src/data/sp2kp-hnt.ts`](../../src/data/sp2kp-hnt.ts),
+[`src/worker/sp2kp-sync.ts`](../../src/worker/sp2kp-sync.ts),
+[`src/worker/sp2kp-sync-store.ts`](../../src/worker/sp2kp-sync-store.ts),
 [`src/worker/sp2kp-store.ts`](../../src/worker/sp2kp-store.ts),
 [`src/worker/sp2kp-http.ts`](../../src/worker/sp2kp-http.ts),
 [`src/data/sp2kp-catalog.ts`](../../src/data/sp2kp-catalog.ts).
@@ -16,8 +19,11 @@ Peta: Tepung Terigu (variant 26, kode 119001), Kedelai Impor (variant 48, kode
 It is not the PIHPS provincial map, not the app's derived national average and
 not a market-level or per-region price.
 
-Nothing here runs on a schedule. The Worker only reads; the importer is a CLI an
-operator runs on purpose, and it writes to a local database only.
+The Worker has an opt-in scheduled refresh for these five variants. It is
+**disabled by default**, even when this code is merged or deployed: the checked-in
+`SP2KP_REFRESH_ENABLED` var is `"false"`, and only the exact value `"true"`
+enables a fetch. The operator CLI below remains the explicit manual path and
+writes to a local database only.
 
 ## Storage ownership
 
@@ -25,19 +31,103 @@ operator runs on purpose, and it writes to a local database only.
 | --- | --- |
 | D1 `sp2kp_national_prices` | One current value per date, commodity and source. Positive integer Rp/kg, refused by the table itself since schema version 3, `fetched_at` of the evidence behind that value, `revision` starting at 1. No region column and no reference to a PIHPS-owned table. |
 | D1 `sp2kp_national_revisions` | Append-only log: one row per revision with the price and the evidence time. A correction never erases the earlier value. |
+| D1 `job_runs` | Scheduled SP2KP runs add rows with `source_id='sp2kp-hnt'`, `status='complete'` or `'error'`, `rows_upserted` equal to the price rows actually inserted or changed, and a sanitized `note`. PIHPS health reads filter `source_id='pihps'`. |
 | `data/raw/sp2kp/` | Ignored local source responses, exactly as received, one file per variant and range. A refused response is kept as evidence. |
 | `data/repairs/` | Ignored planned SQL and reports for a local apply. |
 
 Commodity ids are validated against `SP2KP_COMMODITIES` when a row is planned and
 when it is read. A row for another source id, or an unknown commodity, is never
-returned. The PIHPS tables, `source_days`, `job_runs` and `pihps_fresh_state` are
-not written by an SP2KP import.
+returned. CLI plan SQL does not write the PIHPS tables, `source_days`, `job_runs`
+or `pihps_fresh_state`; the scheduled job writes only the two SP2KP tables and
+its own `job_runs` source id. Neither path writes a PIHPS job or coverage row.
 
 From schema version 3 both tables refuse anything but a positive integer price, on
 insert and on update: a `CHECK` in the table definition, and triggers that carry
 the same rule onto a database created before that version. A row written earlier
 with another value is left in place and keeps failing the read closed; delete that
 row and import the day again.
+
+## Scheduled refresh (opt-in, disabled by default)
+
+The checked-in Worker trigger is `0 12 * * MON-FRI` in UTC: Monday–Friday
+**12:00 UTC = 19:00 Asia/Jakarta (WIB)**, after both PIHPS triggers (`15 7` and
+`15 10` UTC = 14:15 and 17:15 WIB). Dispatch checks `event.cron` exactly: only
+this trigger reaches the SP2KP job; the PIHPS triggers keep the PIHPS handler.
+
+- **Default off.** `SP2KP_REFRESH_ENABLED = "false"` in `[vars]` of
+  `wrangler.toml`. Absent, `"false"`, `"TRUE"` or any value other than `"true"`
+  makes a firing a no-op: zero HTTP requests, zero D1 reads or writes, no job row,
+  and the scheduled promise resolves. It logs `sp2kp_refresh_disabled`.
+- **Cadence and bounded window.** One weekday run fetches the inclusive Jakarta
+  day window `max(2026-02-01, today - 6 days) .. today` (7 calendar days): five
+  sequential keyless requests, one per catalog variant, 500 ms apart, no retry
+  and no historical backfill. It catches recent late publication, missing weekdays
+  inside the window and revised readings; days older than the window need the
+  existing manual fetch/plan path. Weekends and holidays stay absent; no value is
+  ever zero-filled. At most one request per variant runs per weekday trigger.
+- **Validation and atomic writes.** The job reuses the same range/response rules
+  as the CLI (`src/data/sp2kp-hnt.ts`): explicit range inside the HNT method
+  period, `status === "success"`, `data` array of valid calendar dates and
+  positive integer Rp/kg, dates inside the requested range and not after the
+  fetch date, conflicting duplicate days refused. Survey dates, units (kg),
+  variant, `source_id='sp2kp-hnt'` and `raw_ref` are preserved. All five variants
+  are fetched and validated before any write; any failure records an error job and
+  writes no SP2KP rows. The D1 batch applies only the two SP2KP tables with the
+  same write-time guards as the planner: same price changes nothing; a different
+  price with a later or equal `fetched_at` replaces the value, bumps `revision`
+  and appends to `sp2kp_national_revisions`; older evidence cannot overwrite a
+  newer stored row or add a revision. `rows_upserted` comes from D1
+  `meta.changes`, not a precomputed report, so concurrent or repeated runs cannot
+  double-log a revision.
+- **Provenance and job evidence.** `raw_ref` is
+  `sp2kp-hnt:<variantId>:<from>..<to>:<fetchedAt>`; raw response bodies are not
+  stored in D1 or Worker storage (full raw evidence remains the local CLI path).
+  `started_at` is the trigger's `scheduledTime` in UTC ISO when present (falling
+  back to the Worker clock). A successful job note is
+  `range=<from>..<to> observations=<n> changed=<n> revisions=<n> category=complete`;
+  an error job keeps the same fields with the sanitized category
+  (`Sp2kpError`, `StoreError` or `Defect`) and no raw exception or URL.
+
+### Activation (only after separate authorization)
+
+Do not enable while the terms/automated-access question is open. Activation
+requires all of:
+
+1. Written confirmation from Kemendag that scheduled automated access to the
+   public SP2KP API is permitted (see the source limits and MONI-31 below).
+2. Separate deployment authorization.
+3. A check of the target D1 SP2KP rows: the schedule only refreshes the rolling
+   7-day window; existing/older production history still comes from the manual
+   path and is not backfilled by this job.
+4. Set `SP2KP_REFRESH_ENABLED = "true"` (Cloudflare dashboard variable or
+   `wrangler.toml`) and deploy through the authorized release path.
+5. Verify the deployed trigger in Cloudflare Cron Trigger Events and inspect the
+   first `job_runs` row and `sp2kp_national_prices` / `sp2kp_national_revisions`
+   changes. Real trigger evidence is separate from local tests.
+
+### Disabling and observing failures
+
+- **Disable:** set `SP2KP_REFRESH_ENABLED = "false"` (or remove the var) and
+  deploy. The next firing is a no-op and logs `sp2kp_refresh_disabled`; an
+  in-flight run may finish. Removing `0 12 * * MON-FRI` from `wrangler.toml`
+  removes the trigger entirely. Disabling does not delete stored observations or
+  revisions.
+- **Observe:** scheduled failures reject the handler, so Cloudflare Cron Trigger
+  Events marks the invocation failed, and the job is recorded with
+  `source_id='sp2kp-hnt'`, `status='error'`, `rows_upserted=0` (unless a prior
+  run committed) and a sanitized `note`. Structured logs use
+  `sp2kp_refresh` (`outcome`, `category`, `range`, counts),
+  `sp2kp_job_record_failed` if the job row itself cannot be written, and
+  `sp2kp_refresh_disabled` for the default-off path. Read-only inspection of the
+  latest SP2KP jobs:
+
+```sh
+pnpm exec wrangler d1 execute monitor-pangan --local \
+  --command "SELECT started_at, status, rows_upserted, note FROM job_runs WHERE source_id = 'sp2kp-hnt' ORDER BY id DESC LIMIT 20" --json
+```
+
+Use `--remote` only with authorized read access and record the observation time
+and target. Missing account access means remote state is unverified, not empty.
 
 ## Commands
 
@@ -96,7 +186,9 @@ Find the local database file with
 The planner writes no SQL and no report, and touches no database, when any of
 these holds. A fetch that receives a JSON response still stores it, exactly as
 received, as evidence of what the source returned, even when that response is then
-refused; a request that fails stores nothing for that variant.
+refused; a request that fails stores nothing for that variant. The scheduled job
+applies the same response/range rules to live responses and writes nothing and
+records an error job on any refusal.
 
 - the range is not an explicit valid inclusive pair, starts after it ends, ends
   after today in Asia/Jakarta, is longer than 366 days, or starts before
@@ -127,7 +219,9 @@ observation with the same price changes nothing, so a repeat import of the same
 file reports zero inserts and zero updates and the same SQL applied twice makes
 no change. Evidence older than the stored value is reported stale and cannot
 apply. Where two files overlap on one day with the same price, the newer file
-supplies the evidence; two different prices for one day are refused.
+supplies the evidence; two different prices for one day are refused. The
+scheduled job uses the same SQL guards in one D1 batch, so stale or concurrent
+older evidence cannot revert a newer value or duplicate a revision.
 
 ## Source limits
 
@@ -136,7 +230,7 @@ supplies the evidence; two different prices for one day are refused.
   but undocumented and unversioned: the path was read from the public dashboard's
   own requests and can move with a deploy. No `Referer`, cookie or token is sent.
 - **Rate limit.** The gateway reports `X-Ratelimit-Limit: 100` per minute. One
-  fetch run makes five requests.
+  fetch run (CLI or scheduled weekday run) makes five requests.
 - **Method date.** The dashboard footnotes the HNT method "Per Februari 2026" and
   the About page says the earlier national figure used a different mean. Values
   before 2026-02-01 are not stored as HNT.
@@ -156,15 +250,19 @@ supplies the evidence; two different prices for one day are refused.
   Data Kementerian Perdagangan (satudata.kemendag.go.id) – [Tahun], diolah kembali
   oleh …". Those terms govern the portal; the values here come from SP2KP's own
   public API, which the portal FAQ says it is directly connected to. No separate
-  terms were found on the SP2KP pages inspected. The Peta panel carries that
-  attribution for every variant it shows, dated by the newest survey year shown
-  (or the current year while no observation is shown), ending "diolah kembali
-  oleh Monitor Pangan".
+  terms were found on the SP2KP pages inspected. Automated scheduled API access
+  remains unresolved by those terms (MONI-31: §5.3 and §8.1), which is why the job
+  stays disabled until written confirmation and separate authorization. The Peta
+  panel carries that attribution for every variant it shows, dated by the newest
+  survey year shown (or the current year while no observation is shown), ending
+  "diolah kembali oleh Monitor Pangan".
 - **Not verified.** Whether a published past date has ever been revised; whether
   the endpoint keeps working without `Referer` beyond the passes made on 15
-  December 2026; any provenance field equivalent to `raw_ref`.
+  December 2026; any provenance field equivalent to `raw_ref`; live deployment or
+  real Cron Trigger execution.
 
 ## Not done
 
-No schedule, no Worker-side ingestion, no remote database write, no production
-change and no deployment. The panel reads whatever a local import stored.
+No production activation, no deployment, no remote database write and no live
+scheduled fetch. The scheduled job is present but default-off; the panel reads
+whatever a local import or an authorized future scheduled run stored.

@@ -14,6 +14,8 @@ import { handlePriceRequest } from "./price-http.ts"
 import { priceReadStoreLayer } from "./price-store.ts"
 import { handleSp2kpRequest } from "./sp2kp-http.ts"
 import { sp2kpReadStoreLayer } from "./sp2kp-store.ts"
+import { refreshSp2kp, SP2KP_REFRESH_CRON, Sp2kpHistoryLive } from "./sp2kp-sync.ts"
+import { sp2kpSyncStoreLayer } from "./sp2kp-sync-store.ts"
 import { pihpsHealth } from "./pihps-health.ts"
 
 export interface AssetFetcher {
@@ -34,6 +36,7 @@ export type WorkerEnv = {
   R2_ACCESS_KEY_ID?: string
   R2_SECRET_ACCESS_KEY?: string
   R2_BUCKET_NAME?: string
+  SP2KP_REFRESH_ENABLED?: string
 }
 
 class AssetError extends Data.TaggedError("AssetError")<{
@@ -61,6 +64,8 @@ export const workerLayer = (env: WorkerEnv) =>
     d1PriceStoreLayer(env.DB, defaultFreshEdgeCache()),
     priceReadStoreLayer(env.DB),
     sp2kpReadStoreLayer(env.DB),
+    sp2kpSyncStoreLayer(env.DB),
+    Sp2kpHistoryLive,
     PihpsHttpLive,
     assetsLayer(env.ASSETS),
     laporanStoreLayer(env.DB, env.PHOTOS),
@@ -149,7 +154,12 @@ export const handleScheduled = Effect.fn("Worker.scheduled")(function* () {
   return yield* ingestRecent(CRON_MAX_DAYS)
 })
 
+export const handleSp2kpScheduled = Effect.fn("Worker.sp2kpScheduled")(function* (scheduledTime?: number) {
+  return yield* refreshSp2kp(scheduledTime)
+})
+
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
+type ScheduledEvent = { cron?: string; scheduledTime?: number } | undefined
 
 export default {
   fetch(request: Request, env: WorkerEnv): Promise<Response> {
@@ -162,7 +172,20 @@ export default {
       ),
     )
   },
-  scheduled(_event: unknown, env: WorkerEnv, ctx: WaitUntil): void {
+  scheduled(event: ScheduledEvent, env: WorkerEnv, ctx: WaitUntil): void {
+    const cron = event?.cron
+    if (cron === SP2KP_REFRESH_CRON) {
+      const scheduledTime = typeof event?.scheduledTime === "number" && Number.isFinite(event.scheduledTime)
+        ? event.scheduledTime
+        : undefined
+      const work = env.SP2KP_REFRESH_ENABLED === "true"
+        ? Effect.runPromise(
+          handleSp2kpScheduled(scheduledTime).pipe(Effect.provide(workerLayer(env))),
+        )
+        : Effect.runPromise(Effect.logInfo({ event: "sp2kp_refresh_disabled", cron }))
+      ctx.waitUntil(work)
+      return
+    }
     ctx.waitUntil(
       Effect.runPromise(
         handleScheduled().pipe(Effect.provide(workerLayer(env))),

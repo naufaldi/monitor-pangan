@@ -29,6 +29,7 @@ simple = { limit = 5, period = 60 }
 
 [vars]
 R2_BUCKET_NAME = "monitor-pangan-laporan"
+SP2KP_REFRESH_ENABLED = "false"
 
 [triggers]
-crons = ["15 7 * * MON-FRI", "15 10 * * MON-FRI"]
+crons = ["15 7 * * MON-FRI", "15 10 * * MON-FRI", "0 12 * * MON-FRI"]

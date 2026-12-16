@@ -67,6 +67,7 @@ The repo is public: no SOPS file, no `.dev.vars` or values in git. Worker secret
 
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (from `pnpm --silent admin:credential`), `ADMIN_SESSION_SECRET` (32+ characters): owner sign-in for `/admin`. `ADMIN_LOGIN_LIMITER` is a rate-limit binding in `wrangler.toml`.
 - `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: citizen report submission and photo upload. `R2_BUCKET_NAME` is a plain var.
+- `SP2KP_REFRESH_ENABLED`: plain var in `wrangler.toml`, default `"false"`; only `"true"` enables the scheduled SP2KP HNT refresh. Activation, disabling and failure observation are in `docs/operations/sp2kp-hnt.md`.
 
 ## Effect Conventions
 
