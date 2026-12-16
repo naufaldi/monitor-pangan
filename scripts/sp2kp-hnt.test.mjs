@@ -80,12 +80,29 @@ it.effect('refuses every malformed response before an import can be planned', ()
   }
   for (const overrides of [
     { variantId: 48 },
+    { variantId: 30 },
+    { variantId: 30, commodityId: 'tahu-putih' },
+    { variantId: 20, commodityId: 'ikan-tongkol' },
     { unit: 'liter' },
     { source: 'pihps' },
     { fetchedAt: '2026-12-15 10:00:00' },
     { request: { from: '2026-01-05', to: '2026-12-15' } },
   ]) {
     assert.ok(Either.isLeft(yield* Effect.either(observationsFromEnvelope(envelope(overrides), NOW))), JSON.stringify(overrides))
+  }
+}))
+
+it.effect('keeps the national ikan kembung, tahu and tempe responses as their own Rp/kg variants', () => Effect.gen(function* () {
+  for (const [variantId, commodityId, harga] of [[30, 'ikan-kembung', 44973], [35, 'tahu-putih', 12123], [36, 'tempe-bungkus', 14809]]) {
+    const rows = yield* observationsFromEnvelope(envelope({
+      variantId,
+      commodityId,
+      endpoint: `https://api-sp2kp.kemendag.go.id/report/api/hnt/history-series?tanggal_start=2026-12-15&tanggal_end=2026-12-15&variant_id=${variantId}`,
+      request: { from: '2026-12-15', to: '2026-12-15' },
+      rawRef: `sp2kp-hnt:${variantId}:2026-12-15..2026-12-15:${FETCHED_AT}`,
+      response: data([{ tanggal_data: '2026-12-15', harga }]),
+    }), NOW)
+    assert.deepStrictEqual(rows.map((row) => [row.date, row.commodity_id, row.source_id, row.price]), [['2026-12-15', commodityId, 'sp2kp-hnt', harga]])
   }
 }))
 
@@ -158,8 +175,10 @@ it.effect('stores one raw file per variant, keeps a refused response as evidence
   }
   const refused = yield* fetchRange({ from: '2026-12-01', to: '2026-12-15', outDir, fetchedAt: FETCHED_AT, fetcher, sleep: () => Effect.void })
   assert.strictEqual(refused.outcome, 'refused')
-  assert.deepStrictEqual(requests.map((url) => new URL(url).searchParams.get('variant_id')), ['26', '48'])
-  assert.deepStrictEqual(refused.files.map((file) => [file.commodityId, file.observations, file.refused != null]), [['tepung-terigu', 11, false], ['kedelai-impor', 0, true]])
+  assert.deepStrictEqual(requests.map((url) => new URL(url).searchParams.get('variant_id')), ['26', '48', '30', '35', '36'])
+  assert.deepStrictEqual(refused.files.map((file) => [file.commodityId, file.observations, file.refused != null]), [
+    ['tepung-terigu', 11, false], ['kedelai-impor', 0, true], ['ikan-kembung', 11, false], ['tahu-putih', 11, false], ['tempe-bungkus', 11, false],
+  ])
   const stored = JSON.parse(yield* Effect.promise(() => readFile(join(outDir, 'hnt-48-2026-12-01_2026-12-15.json'), 'utf8')))
   assert.strictEqual(stored.response.status, 'error')
   assert.strictEqual(stored.rawRef, 'sp2kp-hnt:48:2026-12-01..2026-12-15:2026-12-15T10:00:00.000Z')

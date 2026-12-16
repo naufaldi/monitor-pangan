@@ -37,6 +37,9 @@ it.effect("serves the national HNT API from its own tables, next to the price AP
     series: [
       { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: null, previous: null },
       { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+      { commodityId: "ikan-kembung", name: "Ikan Kembung", unit: "kg", latest: null, previous: null },
+      { commodityId: "tahu-putih", name: "Tahu Putih", unit: "kg", latest: null, previous: null },
+      { commodityId: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", latest: null, previous: null },
     ],
   })
   yield* Effect.sync(() => db.sqlite.prepare("INSERT INTO sp2kp_national_prices (date, commodity_id, source_id, price, fetched_at) VALUES ('2026-12-15', 'tepung-terigu', 'sp2kp-hnt', 12727, '2026-12-15T10:00:00.000Z')").run())
@@ -48,6 +51,9 @@ it.effect("serves the national HNT API from its own tables, next to the price AP
     series: [
       { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: { date: "2026-12-15", price: 12727 }, previous: null },
       { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: null, previous: null },
+      { commodityId: "ikan-kembung", name: "Ikan Kembung", unit: "kg", latest: null, previous: null },
+      { commodityId: "tahu-putih", name: "Tahu Putih", unit: "kg", latest: null, previous: null },
+      { commodityId: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", latest: null, previous: null },
     ],
   })
   const post = yield* Effect.promise(() => worker.fetch(new Request("https://example.test/api/sp2kp/national", { method: "POST" }), env))

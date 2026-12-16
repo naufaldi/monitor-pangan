@@ -18,6 +18,12 @@ it.effect("returns the latest two stored observations per variant, newest survey
   yield* national(db, "2026-12-14", "tepung-terigu", 12724)
   yield* national(db, "2026-12-15", "kedelai-impor", 14100)
   yield* national(db, "2026-12-14", "kedelai-impor", 14082)
+  yield* national(db, "2026-12-15", "ikan-kembung", 44973)
+  yield* national(db, "2026-12-14", "ikan-kembung", 44985)
+  yield* national(db, "2026-12-15", "tahu-putih", 12123)
+  yield* national(db, "2026-12-14", "tahu-putih", 12114)
+  yield* national(db, "2026-12-15", "tempe-bungkus", 14809)
+  yield* national(db, "2026-12-14", "tempe-bungkus", 14801)
   const result = yield* Effect.gen(function* () {
     return yield* (yield* Sp2kpReadStore).national()
   }).pipe(Effect.provide(sp2kpReadStoreLayer(db.db)))
@@ -26,6 +32,9 @@ it.effect("returns the latest two stored observations per variant, newest survey
     series: [
       { commodityId: "tepung-terigu", name: "Tepung Terigu", unit: "kg", latest: { date: "2026-12-15", price: 12727 }, previous: { date: "2026-12-14", price: 12724 } },
       { commodityId: "kedelai-impor", name: "Kedelai Impor", unit: "kg", latest: { date: "2026-12-15", price: 14100 }, previous: { date: "2026-12-14", price: 14082 } },
+      { commodityId: "ikan-kembung", name: "Ikan Kembung", unit: "kg", latest: { date: "2026-12-15", price: 44973 }, previous: { date: "2026-12-14", price: 44985 } },
+      { commodityId: "tahu-putih", name: "Tahu Putih", unit: "kg", latest: { date: "2026-12-15", price: 12123 }, previous: { date: "2026-12-14", price: 12114 } },
+      { commodityId: "tempe-bungkus", name: "Tempe Bungkus", unit: "kg", latest: { date: "2026-12-15", price: 14809 }, previous: { date: "2026-12-14", price: 14801 } },
     ],
   })
 }))
@@ -36,10 +45,11 @@ it.effect("reports a variant without an observation as null, never as zero, and 
     return yield* (yield* Sp2kpReadStore).national()
   }).pipe(Effect.provide(sp2kpReadStoreLayer(db.db)))
   const empty = yield* read()
-  assert.deepStrictEqual(empty.series.map((series) => [series.latest, series.previous]), [[null, null], [null, null]])
+  assert.deepStrictEqual(empty.series.map((series) => [series.latest, series.previous]), [[null, null], [null, null], [null, null], [null, null], [null, null]])
   yield* national(db, "2026-12-15", "kedelai-impor", 14100)
+  yield* national(db, "2026-12-15", "tempe-bungkus", 14809)
   const one = yield* read()
-  assert.deepStrictEqual(one.series.map((series) => [series.latest, series.previous]), [[null, null], [{ date: "2026-12-15", price: 14100 }, null]])
+  assert.deepStrictEqual(one.series.map((series) => [series.latest, series.previous]), [[null, null], [{ date: "2026-12-15", price: 14100 }, null], [null, null], [null, null], [{ date: "2026-12-15", price: 14809 }, null]])
 }))
 
 it.effect("reads only the HNT source, bumps no PIHPS freshness revision and stays invisible to provincial reads", () => Effect.gen(function* () {

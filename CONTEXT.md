@@ -23,5 +23,6 @@ Glossary. No implementation details.
   variant on one date, in rupiah per kilogram. A weighted figure across
   provinces, not a price in every region and not a "rata-rata nasional".
 - **SP2KP**: Kemendag's consumer-price monitoring of "pasar tradisional dan titik
-  pantau lainnya". Monitor Pangan stores only its national HNT for Tepung Terigu
-  and Kedelai Impor, separately from every PIHPS harga.
+  pantau lainnya". Monitor Pangan stores only its national HNT for Tepung Terigu,
+  Kedelai Impor, Ikan Kembung, Tahu Putih and Tempe Bungkus, separately from every
+  PIHPS harga.

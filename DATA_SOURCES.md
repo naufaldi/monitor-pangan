@@ -9,6 +9,7 @@ Source sites:
 - Open Data Pangan — https://data.badanpangan.go.id/
 - PIHPS Bank Indonesia FAQ — https://www.bi.go.id/hargapangan/Informasi/FAQ
 - SP2KP Kemendag, national HNT series — https://api-sp2kp.kemendag.go.id/report/api/hnt/history-series
+- Satu Data Kemendag terms (covers "Harga pada SP2KP") — https://satudata.kemendag.go.id/syarat-ketentuan
 
 The current custom Worker serves official PIHPS observations from D1 and runs
 daily ingestion. [The operations runbook](docs/operations/pihps.md) owns health,
@@ -88,7 +89,7 @@ Province price = mean of surveyed kab/kota; national = mean of all.
 Units Rp/kg except cooking oil Rp/liter. Weekend/holiday UIs show the last
 trading day labeled as such.
 
-## SP2KP HNT (national Tepung Terigu and Kedelai Impor)
+## SP2KP HNT (national terigu, kedelai impor, ikan kembung, tahu and tempe)
 
 A separate national series from Kemendag SP2KP, shown in its own panel on Peta.
 It is not PIHPS, not a provincial price and not the app's derived national mean.
@@ -98,7 +99,16 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
   `variant_id`) and stores the response under `data/raw/sp2kp/`. No credentials,
   no `Referer`, no retry, at most 366 days per run.
 - Variants: Tepung Terigu = 26 (kode 119001), Kedelai Impor = 48 (kode 120001),
-  both `kg`. The variant, not the commodity, carries impor/lokal.
+  Ikan Kembung = 30 (kode 123001), Tahu Putih = 35 (kode 120003), Tempe Bungkus
+  = 36 (kode 120004), all `kg`. The variant, not the commodity, carries impor/lokal.
+  SP2KP's About page lists them as "Kembung", "Tahu Mentah Putih" and "Tempe
+  Kedelai", each Rp/kg. HNT exists for all five from 2 February 2026.
+- Not available nationally: Ikan Tongkol, Ikan Bandeng and Ikan Teri return
+  `data: null` from the HNT endpoint (provincial means only, also republished on
+  KKP Portal Data as "tipe data Kemendag"). Garam Halus (41) has an HNT series and
+  is not shown. Bapanas Panel Harga carries ikan kembung and garam, but its daily
+  API needs registration and its monthly Open Data goes through SAPA; neither is
+  used. Tahu and tempe are never derived from kedelai prices.
 - `scripts/sp2kp-cli.mjs plan` validates every stored response, requires an
   explicit read-only local baseline and writes guarded SQL plus a report. It
   never applies SQL. The operator applies to a local D1 only.
@@ -112,8 +122,12 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
 - Stored in `sp2kp_national_prices` and `sp2kp_national_revisions` only. These
   tables have no region column and no reference to a PIHPS-owned table. See the
   [SP2KP HNT runbook](docs/operations/sp2kp-hnt.md) for limits and commands.
-- Not verified: published reuse terms, whether a published past date is ever
-  revised, and the endpoint's stability beyond the passes made on 15 December
+- Terms: the Satu Data Kemendag terms name "Harga pada SP2KP" as open data and
+  allow reuse with attribution ("Sumber: Portal Satu Data Kementerian Perdagangan
+  (satudata.kemendag.go.id) – [Tahun], diolah kembali oleh …"). They govern the
+  portal, not the SP2KP API itself; see the runbook. The Peta panel shows that
+  attribution, "diolah kembali oleh Monitor Pangan", for all five variants.
+- Not verified: whether a published past date is ever revised, and the endpoint's stability beyond the passes made on 15 December
   2026. No schedule, remote write or production change exists for this source.
 
 ## Laporan harga warga

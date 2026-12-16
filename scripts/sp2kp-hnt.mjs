@@ -76,7 +76,7 @@ const ExistingSchema = Schema.Array(Schema.Struct({
 export const rawFileName = (commodity, from, to) => `hnt-${commodity.variantId}-${from}_${to}.json`
 
 /**
- * Two sequential keyless requests, one per variant, for one validated range. Each response
+ * Sequential keyless requests, one per variant, for one validated range. Each response
  * is stored exactly as received, so a refused import keeps its evidence.
  */
 export const fetchRange = ({ from, to, outDir, fetchedAt, fetcher = fetch, sleep = Effect.sleep }) => Effect.gen(function* () {

@@ -28,7 +28,22 @@ function surveyLine(date: string, today: string | null): string {
 }
 
 /**
- * National HNT for the two SP2KP variants. It is a separate statistic from the PIHPS
+ * Satu Data Kemendag terms require "Sumber: Portal Satu Data Kementerian Perdagangan
+ * (satudata.kemendag.go.id) – [Tahun], diolah kembali oleh …" on reused SP2KP prices. The year is
+ * the newest survey year shown, or the civil year today while no observation is shown.
+ */
+export function attributionLine(national: Sp2kpNational | undefined, today: string | null): string {
+  const newest = national?.series.reduce<string | null>(
+    (latest, series) => series.latest != null && (latest == null || series.latest.date > latest) ? series.latest.date : latest,
+    null,
+  )
+  const year = (newest ?? today)?.slice(0, 4)
+  const portal = "Sumber: Portal Satu Data Kementerian Perdagangan (satudata.kemendag.go.id)"
+  return `${year == null ? portal : `${portal} – ${year}`}, diolah kembali oleh Monitor Pangan.`
+}
+
+/**
+ * National HNT for the SP2KP variants in `SP2KP_COMMODITIES`. It is a separate statistic from the PIHPS
  * provincial map above, so it has its own panel, its own survey dates and its own source.
  */
 export function NationalHntSection({ status, national, today, onRetry }: NationalHntSectionProps) {
@@ -36,7 +51,7 @@ export function NationalHntSection({ status, national, today, onRetry }: Nationa
     <Panel
       aria-label="Harga nasional HNT"
       title="Harga nasional HNT"
-      description="Tepung terigu dan kedelai impor · SP2KP Kemendag · Rp/kg"
+      description="Terigu, kedelai impor, ikan kembung, tahu dan tempe · SP2KP Kemendag · Rp/kg"
     >
       {status === "loading" ? (
         <StatusMessage tone="loading" title="Memuat harga HNT…" bare>
@@ -74,6 +89,7 @@ export function NationalHntSection({ status, national, today, onRetry }: Nationa
       )}
       <p className="border-t border-hairline px-4 py-3 text-xs text-slate">
         HNT (Harga Nasional Tertimbang) adalah rata-rata tertimbang harga provinsi dari SP2KP Kemendag. Ini bukan harga yang berlaku di setiap daerah, bukan angka PIHPS, dan tanggal surveinya terpisah dari tanggal PIHPS di atas.
+        <span className="mt-1 block">{attributionLine(national, today)}</span>
       </p>
     </Panel>
   )
