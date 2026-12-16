@@ -117,7 +117,13 @@ export function DatePicker({ dates, value, onChange }: DatePickerProps) {
             onClick={() => onChange(latest ?? "")}
             disabled={latest == null || isLatest}
             tabIndex={isLatest ? -1 : undefined}
-            className={cn(isLatest && "invisible")}
+            className={cn(
+              "motion-reduce:transition-none",
+              "transition-[scale,background-color,border-color,color,opacity,translate,visibility]",
+              isLatest
+                ? "invisible translate-x-1 opacity-0 disabled:opacity-0 duration-(--duration-dismiss) ease-control"
+                : "visible translate-x-0 opacity-100 duration-(--duration-reveal) ease-reveal",
+            )}
           >
             Terbaru
           </Button>
