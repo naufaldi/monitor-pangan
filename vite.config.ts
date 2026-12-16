@@ -31,15 +31,20 @@ const config = defineConfig({
   },
   plugins: [
     tailwindcss(),
-    tanstackStart({
-      spa: { enabled: true },
-      prerender: {
-        enabled: true,
-        crawlLinks: true,
-        // Query variants write the same `<route>/index.html` and race the plain route shell.
-        filter: (page) => !page.path.includes("?"),
-      },
-    }),
+    // TanStack Start's configureVitest hook expects Vitest 3's defineCacheKeyGenerator callback.
+    ...(process.env.VITEST === "true"
+      ? []
+      : [
+          tanstackStart({
+            spa: { enabled: true },
+            prerender: {
+              enabled: true,
+              crawlLinks: true,
+              // Query variants write the same `<route>/index.html` and race the plain route shell.
+              filter: (page) => !page.path.includes("?"),
+            },
+          }),
+        ]),
     viteReact(),
   ],
 })

@@ -41,28 +41,37 @@
   },
   "dependencies": {
     "@monitor-pangan/ui": "workspace:*",
-    "@tanstack/react-router": "1.170.38",
-    "@tanstack/react-start": "1.168.56",
-    "effect": "^3.22.2",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "effect": "^3.22.6",
     "indonesia-geodata": "latest",
     "leaflet": "^1.9.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-leaflet": "^5.0.0",
-    "tailwindcss": "^4.1.18"
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@effect/vitest": "^0.30.0",
-    "@tailwindcss/vite": "^4.1.18",
-    "@tanstack/router-cli": "1.167.38",
+    "@effect/vitest": "^0.30.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/router-cli": "1.168.2",
     "@types/leaflet": "^1.9.12",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
     "typescript": "~5.8.3",
-    "vite": "^8.0.0",
-    "vitest": "^3.2.7",
-    "wrangler": "^4.132.0"
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.173.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "seroval": "1.6.11",
+      "seroval-plugins": "1.6.11",
+      "zod": "4.6.6",
+      "@babel/core>semver": "6.3.2",
+      "@babel/helper-compilation-targets>semver": "6.3.2"
+    }
   }
 }
