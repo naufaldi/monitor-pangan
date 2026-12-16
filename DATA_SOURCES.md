@@ -119,8 +119,22 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
 - Missing days (weekends, holidays) have no row and are never zero. A newer
   observation with a different price replaces the stored value and is logged in
   `sp2kp_national_revisions`; older evidence cannot apply.
-- Stored in `sp2kp_national_prices` and `sp2kp_national_revisions` only. These
-  tables have no region column and no reference to a PIHPS-owned table. See the
+- Opt-in scheduled refresh: the Worker declares `0 12 * * MON-FRI` (12:00 UTC =
+  19:00 WIB) but the job is disabled by default by the plain var
+  `SP2KP_REFRESH_ENABLED = "false"` in `wrangler.toml`; only the exact value
+  `"true"` enables it. When enabled, one weekday run makes five sequential keyless
+  requests for the inclusive 7-day Jakarta window (`max(2026-02-01, today - 6
+  days) .. today`), validates with the same rules, writes only the SP2KP tables
+  plus a sanitized `job_runs` row (`source_id='sp2kp-hnt'`), and rejects on
+  failure with no partial writes. Raw response bodies are not stored in the
+  Worker, and the job never backfills older history. No production activation or
+  live scheduled fetch exists; activation requires written confirmation of
+  automated API access (MONI-31) and separate deployment authorization. See the
+  [SP2KP HNT runbook](docs/operations/sp2kp-hnt.md) for activation, disabling and
+  failure observation.
+- Stored in `sp2kp_national_prices` and `sp2kp_national_revisions`; a scheduled run
+  also records its own `job_runs` rows with `source_id='sp2kp-hnt'`. These tables
+  have no region column and no reference to a PIHPS-owned table. See the
   [SP2KP HNT runbook](docs/operations/sp2kp-hnt.md) for limits and commands.
 - Terms: the Satu Data Kemendag terms name "Harga pada SP2KP" as open data and
   allow reuse with attribution ("Sumber: Portal Satu Data Kementerian Perdagangan
@@ -128,7 +142,7 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
   portal, not the SP2KP API itself; see the runbook. The Peta panel shows that
   attribution, "diolah kembali oleh Monitor Pangan", for all five variants.
 - Not verified: whether a published past date is ever revised, and the endpoint's stability beyond the passes made on 15 December
-  2026. No schedule, remote write or production change exists for this source.
+  2026. The scheduled job is checked in but default-off; no production activation, remote write or live scheduled fetch exists for this source.
 
 ## Laporan harga warga
 

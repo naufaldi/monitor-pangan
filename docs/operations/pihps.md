@@ -31,7 +31,7 @@ rounded to Rp 50. Missing provinces stay null.
 Daily scheduling begins strictly after `STATIC_LIVE_THROUGH` (`2026-09-16`).
 The planner chooses the oldest unresolved weekday through today in Jakarta.
 When caught up, it can refresh today's completed survey. Saturday and Sunday
-add no new survey date. The two daily triggers are not a full-history repair.
+add no new survey date. The two PIHPS daily triggers are not a full-history repair.
 
 ## UTC and Asia/Jakarta schedule
 
@@ -39,6 +39,11 @@ add no new survey date. The two daily triggers are not a full-history repair.
 | --- | --- | --- |
 | `15 7 * * MON-FRI` | Monday–Friday 07:15 | Monday–Friday 14:15 |
 | `15 10 * * MON-FRI` | Monday–Friday 10:15 | Monday–Friday 17:15 |
+
+`wrangler.toml` also declares `0 12 * * MON-FRI` (12:00 UTC / 19:00 WIB) for the
+opt-in SP2KP HNT refresh. It is disabled by default by the plain var
+`SP2KP_REFRESH_ENABLED = "false"`, dispatches only to the SP2KP handler, and
+never writes PIHPS tables; see the [SP2KP HNT runbook](sp2kp-hnt.md).
 
 The health observation deadline is **17:45 WIB / 10:45 UTC**. Today's unresolved
 survey can be `waiting` before that deadline; it becomes `degraded` at the
