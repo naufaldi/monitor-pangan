@@ -2,7 +2,7 @@ import { COMMODITIES } from "#/data/catalog.ts"
 import { Schema } from "effect"
 import { CivilDateSchema } from "#/data/price-schema.ts"
 import { REGION_ROWS } from "#/data/pihps-catalog.ts"
-import { provider } from "#/data/provider.ts"
+import { provider } from "#/data/snapshot-provider.ts"
 import { nationalOnlyCommodity } from "#/data/sp2kp-catalog.ts"
 import { TIMEFRAMES, type TimeframeId } from "./chart-window.ts"
 

@@ -2,6 +2,7 @@ import { Effect, TestClock } from "effect"
 import { assert, it } from "@effect/vitest"
 import { applyFreshPrices, clearFreshPrices } from "#/data/fresh-prices.ts"
 import { SNAPSHOT_META } from "#/data/snapshot.gen.ts"
+import { useDataBadge } from "#/data/vintage.tsx"
 import { dataBadge, dataBadgeTone, latestLiveDate, pageSourceNote } from "#/data/provider.ts"
 import { todayInJakarta } from "#/lib/jakarta-today.ts"
 import { homeSelectedDate } from "#/lib/commodity-search.ts"
@@ -22,6 +23,13 @@ it.effect("wage provenance states the incomplete decree checks and limits the cr
 }))
 
 const JAKARTA_28_SEP = 1790579700000
+
+it.effect("the prerendered header does not announce the baked date before live prices load", () => Effect.sync(() => {
+  function Header() {
+    return useDataBadge("2026-09-16")
+  }
+  assert.strictEqual(renderToStaticMarkup(createElement(Header)), "Memuat data…")
+}))
 
 it.effect("header badge warns only for sample data", () => Effect.sync(() => {
   assert.strictEqual(dataBadgeTone("Data contoh"), "ember")

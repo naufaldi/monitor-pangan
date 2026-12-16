@@ -10,6 +10,26 @@ const LIVE_DATE = "2026-09-16"
 const SAMPLE_DATE = "2026-09-17"
 const MISSING_LIVE_PROVINCES = ["21", "61", "65", "93", "94", "95", "96"]
 
+it.effect("only listed, priced survey dates extend the chart and latest price", () =>
+  Effect.sync(() => {
+    applyFreshPrices({
+      latestDate: "2026-09-25",
+      dates: ["2026-09-24", "2026-09-25", "2026-09-23"],
+      prices: {
+        "2026-09-23:beras:31": 15000,
+        "2026-09-24:beras:32": 16500,
+        "2026-09-25x:beras:31": 20000,
+        "2026-09-28:beras:31": 21000,
+      },
+    })
+    assert.strictEqual(latestLiveDate(), "2026-09-24")
+    const series = provider.trend("beras", "31", { from: "2026-09-23", to: "2026-09-28" })
+    assert.deepStrictEqual(series.national, [{ date: "2026-09-23", price: 15000 }, { date: "2026-09-24", price: 16500 }])
+    assert.deepStrictEqual(series.selected, [{ date: "2026-09-23", price: 15000 }])
+    assert.strictEqual(series.changePct, 10)
+    assert.strictEqual(series.direction, "up")
+  }).pipe(Effect.ensuring(Effect.sync(clearFreshPrices))))
+
 it.effect("invalid fresh observations become missing rows in schema-valid snapshots", () =>
   Effect.gen(function*() {
     for (const price of [0, -100, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {

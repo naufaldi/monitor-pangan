@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { COMMODITIES, type Commodity } from "#/data/catalog.ts"
 import { fetchSnapshot, PriceFetchError } from "#/data/api-client.ts"
-import { isSnapshotLoaded, provider, type Snapshot } from "#/data/provider.ts"
+import { isSnapshotLoaded, provider, type Snapshot } from "#/data/snapshot-provider.ts"
 
 export type SnapshotReading =
   | { status: "loading" }

@@ -16,7 +16,7 @@ import { PriceFreshness, SnapshotCoverage } from "#/components/PriceFreshness.ts
 import { COMMODITIES } from "#/data/catalog.ts"
 import { fetchSnapshot } from "#/data/api-client.ts"
 import { usePriceRequest } from "#/data/price-request.ts"
-import { isOfficialSurveyDate, isSnapshotLoaded, latestLiveDate, provider, type Snapshot } from "#/data/provider.ts"
+import { isOfficialSurveyDate, isSnapshotLoaded, latestLiveDate, provider, type Snapshot } from "#/data/snapshot-provider.ts"
 import { nationalOnlyCommodity, type Sp2kpCommodity } from "#/data/sp2kp-catalog.ts"
 import { usePageSourceNote, useToday, useVintage } from "#/data/vintage.tsx"
 import { homeSelectedDate, parseHomeLocationSearch, parseHomeSearch, selectHomeProvince } from "#/lib/commodity-search.ts"

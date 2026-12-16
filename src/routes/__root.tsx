@@ -3,8 +3,8 @@ import { Badge, MarketAwning, MarketBrand, PageHeader, PageShell, buttonClass, f
 import { Navbar } from "../components/Navbar.tsx"
 import { PriceFreshness } from "../components/PriceFreshness.tsx"
 import { isOfficialPricePath } from "../data/health-client.ts"
-import { useDataBadge, useVintage, VintageProvider } from "../data/vintage.tsx"
-import { dataBadgeTone, latestLiveDate, provider } from "../data/provider.ts"
+import { useDataBadge, useToday, VintageProvider } from "../data/vintage.tsx"
+import { dataBadgeTone, latestLiveDate, provider } from "../data/snapshot-provider.ts"
 import { homeSelectedDate, parseHomeSearch } from "../lib/commodity-search.ts"
 import { formatDateShort } from "../lib/format.ts"
 import { seoLinks, seoMeta, seoScripts, THEME_COLOR } from "../seo.ts"
@@ -36,11 +36,11 @@ function RootComponent() {
 }
 
 function Shell() {
-  useVintage()
+  const today = useToday()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const search = useRouterState({ select: (state) => state.location.search })
-  const dates = provider.dates()
-  const homeDate = pathname === "/" ? homeSelectedDate(parseHomeSearch(search, dates), dates, latestLiveDate()) : undefined
+  const dates = pathname === "/" && today != null ? provider.dates() : null
+  const homeDate = dates == null ? undefined : homeSelectedDate(parseHomeSearch(search, dates), dates, latestLiveDate())
   const badge = useDataBadge(homeDate)
   const pihpsBadge = isOfficialPricePath(pathname)
   return (

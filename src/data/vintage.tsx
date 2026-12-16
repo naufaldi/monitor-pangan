@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Effect } from "effect"
 import { todayInJakarta } from "#/lib/jakarta-today.ts"
-import { dataBadge, latestLiveDate, pageSourceNote } from "./provider.ts"
+import { dataBadge, latestLiveDate, pageSourceNote } from "./snapshot-provider.ts"
 import { refreshFreshPrices, takeEmbeddedFreshPayload } from "./fresh-boot.ts"
 import { fetchPihpsHealth } from "./health-client.ts"
 import type { PihpsHealth } from "./health-schema.ts"
@@ -15,7 +15,6 @@ export type FreshnessState = {
 
 type VintageValue = {
   readonly rev: number
-  readonly badge: string
   readonly today: string | null
   readonly freshness: FreshnessState
   readonly retry: () => void
@@ -23,7 +22,6 @@ type VintageValue = {
 
 const VintageContext = createContext<VintageValue>({
   rev: 0,
-  badge: "Memuat data…",
   today: null,
   freshness: { status: "idle", refreshFailed: false, healthFailed: false, health: null },
   retry: () => {},
@@ -32,7 +30,6 @@ const VintageContext = createContext<VintageValue>({
 /** Loads the live PIHPS date into the shell, then lets pages re-read prices. */
 export function VintageProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [rev, setRev] = useState(0)
-  const [badge, setBadge] = useState("Memuat data…")
   const [today, setToday] = useState<string | null>(null)
   const [freshness, setFreshness] = useState<FreshnessState>({ status: "idle", refreshFailed: false, healthFailed: false, health: null })
   const attempted = useRef(false)
@@ -46,7 +43,6 @@ export function VintageProvider({ children, enabled = true }: { children: ReactN
       prices: Effect.either(prices ? Effect.asVoid(refreshFreshPrices()) : Effect.void),
       health: Effect.either(fetchPihpsHealth()),
     }, { concurrency: 2 }).pipe(Effect.tap(({ prices, health }) => Effect.sync(() => {
-      setBadge(dataBadge(latestLiveDate()))
       setRev((n) => n + 1)
       setFreshness((previous) => ({
         status: "ready", refreshFailed: prices._tag === "Left", healthFailed: health._tag === "Left",
@@ -56,7 +52,6 @@ export function VintageProvider({ children, enabled = true }: { children: ReactN
   }, [enabled])
   const retry = useCallback(() => load(true), [load])
   useEffect(() => {
-    setBadge(dataBadge(latestLiveDate()))
     void Effect.runPromise(
       todayInJakarta().pipe(
         Effect.tap((day) => Effect.sync(() => setToday(day))),
@@ -67,7 +62,7 @@ export function VintageProvider({ children, enabled = true }: { children: ReactN
     // Health still loads; prices skip only the first refresh after a valid embedded payload.
     if (enabled && !attempted.current && !busy.current) load(!takeEmbeddedFreshPayload())
   }, [enabled, load])
-  const value = useMemo(() => ({ rev, badge, today, freshness, retry }), [rev, badge, today, freshness, retry])
+  const value = useMemo(() => ({ rev, today, freshness, retry }), [rev, today, freshness, retry])
   return <VintageContext.Provider value={value}>{children}</VintageContext.Provider>
 }
 
@@ -95,6 +90,5 @@ export function useVintage(): number {
 
 /** Header badge. Stays neutral until mount so prerender does not bake a stale day. */
 export function useDataBadge(date?: string): string {
-  const { badge } = useContext(VintageContext)
-  return date == null ? badge : dataBadge(date)
+  return useToday() == null ? "Memuat data…" : dataBadge(date ?? latestLiveDate())
 }
