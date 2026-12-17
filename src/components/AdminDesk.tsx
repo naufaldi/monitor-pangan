@@ -590,13 +590,18 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
   useEffect(() => {
     if (!photoOpen) return
     let url: string | null = null
+    let active = true
     void Effect.runPromise(
       fetchAdminPhotoUrl(item.id).pipe(
         Effect.match({
           onFailure: (failure) => {
-            if (failure instanceof LaporanClientError && failure.status === 401) onReject()
+            if (active && failure instanceof LaporanClientError && failure.status === 401) onReject()
           },
           onSuccess: (next) => {
+            if (!active) {
+              if (next != null) URL.revokeObjectURL(next)
+              return
+            }
             url = next
             setPhotoUrl(next)
           },
@@ -604,7 +609,9 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
       ),
     )
     return () => {
+      active = false
       if (url != null) URL.revokeObjectURL(url)
+      setPhotoUrl(null)
     }
   }, [item.id, photoOpen, onReject])
 
@@ -623,7 +630,7 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
           Dilihat {formatDateShort(item.seenOn)} · {item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}
         </p>
         {item.photoExpired ? <PendingPhotoExpired className="mt-1" /> : null}
-        {photoUrl != null ? <img src={photoUrl} alt={`Foto bukti ${title}`} className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64" /> : null}
+        {photoOpen && photoUrl != null ? <img src={photoUrl} alt={`Foto bukti ${title}`} className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64" /> : null}
         <div className="mt-1 flex flex-wrap items-end gap-2">
           <FieldSelect label="Bukti" value={evidence} disabled={busy} onChange={(event) => onEvidence(evidenceOf(event.target.value))} wrapperClassName="w-full sm:w-44">
             <option value="none">Tanpa bukti</option>

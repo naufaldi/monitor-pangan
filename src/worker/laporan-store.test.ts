@@ -8,7 +8,7 @@ import { handleLaporan, laporanHttpError, TurnstileRejected, type LaporanEdge } 
 import { LaporanEdge as EdgeTag } from "./laporan-http.ts"
 import { laporanStoreLayer, type PhotoBucket, type StoredPhoto } from "./laporan-store.ts"
 import { LAPORAN_STATEMENTS } from "./laporan-schema.ts"
-import { PRESIGN_EXPIRES_SEC, SignError } from "./r2-sign.ts"
+import { PRESIGN_EXPIRES_SEC, presignPendingPut, SignError } from "./r2-sign.ts"
 
 const SECRET = "0123456789abcdef0123456789abcdef"
 const adminAuth = adminAuthFromEnv({
@@ -93,9 +93,9 @@ const harness = (presign: boolean | "fail", legacy = false, beforeGet: () => Pro
       presign === "fail"
         ? () => Effect.fail(new SignError({ message: "sign" }))
         : presign
-          ? (id, nowMs) =>
+          ? (id, nowMs, expiresSec) =>
               Effect.succeed(
-                `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${PRESIGN_EXPIRES_SEC}&X-Amz-Date=${nowMs}`,
+                `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${expiresSec}&X-Amz-Date=${nowMs}`,
               )
           : null,
   }
@@ -944,11 +944,15 @@ it.effect("replaying a report after its pending cutoff mints no new upload", () 
     const id = "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5"
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
     const first = yield* bodyOf(yield* post(origin, id, { photo: true }))
-    assert.match(String(first.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg/)
+    assert.match(String(first.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=600&/)
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:55:00.000Z"))
+    const closing = yield* bodyOf(yield* post(origin, id, { photo: true }))
+    assert.match(String(closing.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=300&/)
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
-    const early = yield* bodyOf(yield* post(origin, id, { photo: true }))
-    assert.match(String(early.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg/)
+    const lastSecond = yield* bodyOf(yield* post(origin, id, { photo: true }))
+    assert.match(String(lastSecond.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=1&/)
 
     for (const at of ["2026-11-07T03:00:00.000Z", "2026-12-01T03:00:00.000Z"]) {
       yield* TestClock.setTime(DateTime.unsafeMake(at))
@@ -960,5 +964,16 @@ it.effect("replaying a report after its pending cutoff mints no new upload", () 
     assert.deepStrictEqual({ ...origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id) }, {
       status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z",
     })
+  }),
+)
+
+it.effect("the real signer never grants more than the time it is given, capped at 600 seconds", () =>
+  Effect.gen(function* () {
+    const config = { accountId: "acct", accessKeyId: "AKIDEXAMPLE", secretAccessKey: "synthetic-secret", bucket: "monitor-pangan-laporan" }
+    const nowMs = DateTime.unsafeMake("2026-11-07T02:59:59.000Z").epochMillis
+    const short = new URL(yield* presignPendingPut(config, "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5", nowMs, 1))
+    assert.strictEqual(short.searchParams.get("X-Amz-Expires"), "1")
+    const long = new URL(yield* presignPendingPut(config, "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5", nowMs, 86400))
+    assert.strictEqual(long.searchParams.get("X-Amz-Expires"), "600")
   }),
 )

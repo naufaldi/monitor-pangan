@@ -36,6 +36,8 @@ export type SubmitResult = {
   id: string
   created: boolean
   photoKey: string | null
+  /** When the pending photo stops being readable; an upload URL must not outlive it. */
+  photoExpiresAtMs: number | null
   receiptToken: string | null
 }
 
@@ -399,7 +401,13 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       if (existing != null) {
         // A replay after the pending cutoff gets no upload, so an expired photo cannot be replaced.
         const replaceable = existing.photo_key === `pending/${existing.id}.jpg` && (yield* beforeCutoff(photoExpiresAt(existing.submitted_at)))
-        return { id: existing.id, created: false, photoKey: replaceable ? existing.photo_key : null, receiptToken: null }
+        return {
+          id: existing.id,
+          created: false,
+          photoKey: replaceable ? existing.photo_key : null,
+          photoExpiresAtMs: photoExpiresAt(existing.submitted_at),
+          receiptToken: null,
+        }
       }
       const receiptToken = yield* newReceiptToken.pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
       const receiptHash = yield* hashReceiptToken(receiptToken).pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
@@ -422,7 +430,13 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       const row = yield* load(body.id)
       if (row == null) return yield* Effect.fail(new LaporanStoreError({ message: "missing row" }))
       const created = changesOf(written) > 0
-      return { id: row.id, created, photoKey: row.photo_key, receiptToken: created ? receiptToken : null }
+      return {
+        id: row.id,
+        created,
+        photoKey: row.photo_key,
+        photoExpiresAtMs: photoExpiresAt(row.submitted_at),
+        receiptToken: created ? receiptToken : null,
+      }
     })
 
   const receiptStatus = (id: string, token: string) => Effect.gen(function* () {
