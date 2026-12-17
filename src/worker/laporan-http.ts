@@ -91,6 +91,14 @@ const readJson = (request: Request) =>
 const uuidParam = (value: string): string | null =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : null
 
+const PUBLIC_PHOTO_MAX_AGE_SEC = 600
+
+/** A shared cache must not keep a photo past its cutoff. */
+const publicPhotoCache = (availableUntilMs: number | null, nowMs: number) => {
+  const remaining = availableUntilMs == null ? PUBLIC_PHOTO_MAX_AGE_SEC : Math.floor((availableUntilMs - nowMs) / 1000)
+  return `public, max-age=${Math.max(0, Math.min(PUBLIC_PHOTO_MAX_AGE_SEC, remaining))}`
+}
+
 const photoResponse = (body: ReadableStream | Uint8Array | ArrayBuffer, cache: string) =>
   new Response(body, {
     status: 200,
@@ -134,9 +142,10 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const id = uuidParam(publicPhoto[1] ?? "")
     if (id == null) return json({ error: "missing" }, 404)
     const store = yield* LaporanStore
-    const photo = yield* store.publicPhoto(id)
-    if (photo == null) return json({ error: "missing" }, 404)
-    return photoResponse(photo.body, "public, max-age=600")
+    const now = yield* DateTime.now
+    const read = yield* store.publicPhoto(id, now.epochMillis)
+    if (read == null) return json({ error: "missing" }, 404)
+    return photoResponse(read.photo.body, publicPhotoCache(read.availableUntilMs, now.epochMillis))
   }
 
   if (!pathname.startsWith("/api/admin/")) return json({ error: "method" }, 405)
@@ -164,9 +173,10 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const id = uuidParam(adminPhoto[1] ?? "")
     if (id == null) return json({ error: "missing" }, 404)
     const store = yield* LaporanStore
-    const photo = yield* store.adminPhoto(id)
-    if (photo == null) return json({ error: "missing" }, 404)
-    return photoResponse(photo.body, "private, no-store")
+    const now = yield* DateTime.now
+    const read = yield* store.adminPhoto(id, now.epochMillis)
+    if (read == null) return json({ error: "missing" }, 404)
+    return photoResponse(read.photo.body, "private, no-store")
   }
 
   if (pathname === "/api/admin/decide" && request.method === "POST") return yield* decideReport(request)
