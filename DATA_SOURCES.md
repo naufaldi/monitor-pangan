@@ -170,11 +170,27 @@ var `monitor-pangan-laporan` in `wrangler.toml`. Local values belong in
 `.dev.vars`, which is gitignored.
 
 Photos land at `pending/<id>.jpg` and move to `decided/<id>.jpg` when a report
-is approved or rejected. One lifecycle rule, in `r2-lifecycle.json`, deletes
-objects under `decided/` 30 days after upload (2,592,000 seconds). Pending
-objects are not auto-deleted. There is no retention cron. Apply the rule
-yourself when the remote bucket exists; this remote R2 mutation requires
-separate authorization and was not run by this change:
+is approved or rejected. The move writes a new `decided/` object just before
+`reviewed_at` is saved, and a takedown rewrites it with a new `reviewed_at`, so
+both clocks start at the decision, not at the citizen's original upload. A
+takedown after the cutoff, or when the object is already gone, does not
+rewrite it; the report keeps its decision and loses only the photo link.
+
+- The Worker stops serving a decided photo 30 days after `reviewed_at`, on
+  `/foto/:id` and on the signed-in `/api/admin/foto/:id`, even if the object
+  still exists. The public cache lifetime is cut so it never outlasts that
+  cutoff. `hasPhoto` uses the same cutoff.
+- One lifecycle rule, in `r2-lifecycle.json`, deletes objects under `decided/`
+  30 days after the object was written (2,592,000 seconds). R2 usually removes
+  them within 24 hours of that, so the Worker cutoff always comes first and
+  the rule only removes the bytes.
+- Pending objects are not auto-deleted and moderators can read them at any
+  age. There is no retention cron. A 30-day `pending/` expiry is proposed but
+  not enabled. It needs the owner's approval because it would remove a photo
+  from a report still waiting for review.
+
+Apply the rule yourself when the remote bucket exists. This remote R2 mutation
+needs separate authorization and was not run by this change:
 
 ```sh
 rtk pnpm exec wrangler r2 bucket lifecycle set monitor-pangan-laporan --file r2-lifecycle.json

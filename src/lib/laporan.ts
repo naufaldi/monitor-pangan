@@ -26,15 +26,22 @@ export function inWindow(seenOn: string, today: string): boolean {
   return seenOn >= windowStart(today) && seenOn <= today
 }
 
+/** The instant a decided photo stops being served, counted from the decision. Null when the decision time is unknown. */
+export function photoExpiresAt(reviewedAt: string | null): number | null {
+  if (reviewedAt == null) return null
+  const reviewed = DateTime.make(reviewedAt)
+  if (Option.isNone(reviewed)) return null
+  return reviewed.value.epochMillis + PHOTO_RETENTION_MS
+}
+
 /**
  * True only while a decided object should still exist.
  * `photoKey` stays set after the lifecycle rule deletes the bytes.
  */
 export function reportHasPhoto(photoKey: string | null, reviewedAt: string | null, nowMs: number): boolean {
-  if (photoKey == null || reviewedAt == null) return false
-  const reviewed = DateTime.make(reviewedAt)
-  if (Option.isNone(reviewed)) return false
-  return nowMs - reviewed.value.epochMillis < PHOTO_RETENTION_MS
+  if (photoKey == null) return false
+  const expiresAt = photoExpiresAt(reviewedAt)
+  return expiresAt != null && nowMs < expiresAt
 }
 
 /** Odd counts use the middle value. Even counts average the two middle values and round to Rp 50. */
