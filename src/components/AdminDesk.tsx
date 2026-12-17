@@ -40,6 +40,7 @@ import {
 import { loadProvinces } from "#/data/geo.ts"
 import { placeByCode } from "#/data/places.ts"
 import { formatDateShort, formatPct, formatPrice, formatRupiah } from "#/lib/format.ts"
+import { PENDING_PHOTO_EXPIRED_BODY, PENDING_PHOTO_EXPIRED_TITLE } from "./admin-copy.ts"
 
 type RequestStatus = "loading" | "ready" | "error"
 type View = "pending" | ReviewedDecision
@@ -584,16 +585,23 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
   const title = reportTitle(item.commodityId, item.price)
 
+  const photoOpen = item.photoKey != null && !item.photoExpired
+
   useEffect(() => {
-    if (item.photoKey == null) return
+    if (!photoOpen) return
     let url: string | null = null
+    let active = true
     void Effect.runPromise(
       fetchAdminPhotoUrl(item.id).pipe(
         Effect.match({
           onFailure: (failure) => {
-            if (failure instanceof LaporanClientError && failure.status === 401) onReject()
+            if (active && failure instanceof LaporanClientError && failure.status === 401) onReject()
           },
           onSuccess: (next) => {
+            if (!active) {
+              if (next != null) URL.revokeObjectURL(next)
+              return
+            }
             url = next
             setPhotoUrl(next)
           },
@@ -601,9 +609,11 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
       ),
     )
     return () => {
+      active = false
       if (url != null) URL.revokeObjectURL(url)
+      setPhotoUrl(null)
     }
-  }, [item.id, item.photoKey, onReject])
+  }, [item.id, photoOpen, onReject])
 
   const busy = busyAction != null || locked
   return (
@@ -619,7 +629,8 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
         <p className="text-xs text-slate">
           Dilihat {formatDateShort(item.seenOn)} · {item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}
         </p>
-        {photoUrl != null ? <img src={photoUrl} alt={`Foto bukti ${title}`} className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64" /> : null}
+        {item.photoExpired ? <PendingPhotoExpired className="mt-1" /> : null}
+        {photoOpen && photoUrl != null ? <img src={photoUrl} alt={`Foto bukti ${title}`} className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64" /> : null}
         <div className="mt-1 flex flex-wrap items-end gap-2">
           <FieldSelect label="Bukti" value={evidence} disabled={busy} onChange={(event) => onEvidence(evidenceOf(event.target.value))} wrapperClassName="w-full sm:w-44">
             <option value="none">Tanpa bukti</option>
@@ -870,13 +881,29 @@ function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, lock
 }
 
 /** Secondary facts kept out of the row: reporter alias, submission time, comparison sentence and photo. */
-function PendingDetails({ item, onReject }: { item: AdminPendingItem; onReject: () => void }) {
+export function PendingDetails({ item, onReject }: { item: AdminPendingItem; onReject: () => void }) {
   return (
     <div className="flex flex-col gap-1 text-sm">
       <p className="text-slate">{pihpsComparison(item)}</p>
       <p className="text-slate">{item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}</p>
-      {item.photoKey != null ? <AdminThumb id={item.id} onReject={onReject} /> : <p className="text-slate">Tanpa foto</p>}
+      {item.photoExpired ? (
+        <PendingPhotoExpired />
+      ) : item.photoKey != null ? (
+        <AdminThumb id={item.id} onReject={onReject} />
+      ) : (
+        <p className="text-slate">Tanpa foto</p>
+      )}
     </div>
+  )
+}
+
+/** Shown instead of the photo once its 30-day pending window has passed. The decision buttons stay usable. */
+export function PendingPhotoExpired({ className }: { className?: string }) {
+  return (
+    <p className={cn("max-w-prose text-sm", className)}>
+      <span className="font-semibold text-ink">{PENDING_PHOTO_EXPIRED_TITLE}</span>{" "}
+      <span className="text-slate">{PENDING_PHOTO_EXPIRED_BODY}</span>
+    </p>
   )
 }
 

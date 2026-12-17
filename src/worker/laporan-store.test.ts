@@ -8,7 +8,7 @@ import { handleLaporan, laporanHttpError, TurnstileRejected, type LaporanEdge } 
 import { LaporanEdge as EdgeTag } from "./laporan-http.ts"
 import { laporanStoreLayer, type PhotoBucket, type StoredPhoto } from "./laporan-store.ts"
 import { LAPORAN_STATEMENTS } from "./laporan-schema.ts"
-import { PRESIGN_EXPIRES_SEC, SignError } from "./r2-sign.ts"
+import { PRESIGN_EXPIRES_SEC, presignPendingPut, SignError } from "./r2-sign.ts"
 
 const SECRET = "0123456789abcdef0123456789abcdef"
 const adminAuth = adminAuthFromEnv({
@@ -93,9 +93,9 @@ const harness = (presign: boolean | "fail", legacy = false, beforeGet: () => Pro
       presign === "fail"
         ? () => Effect.fail(new SignError({ message: "sign" }))
         : presign
-          ? (id, nowMs) =>
+          ? (id, nowMs, expiresSec) =>
               Effect.succeed(
-                `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${PRESIGN_EXPIRES_SEC}&X-Amz-Date=${nowMs}`,
+                `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${expiresSec}&X-Amz-Date=${nowMs}`,
               )
           : null,
   }
@@ -257,10 +257,10 @@ it.effect("schema.sql and the worker migration share the laporan_warga statement
     const lifecycle = JSON.parse(readFileSync("r2-lifecycle.json", "utf8")) as {
       rules: Array<{ conditions: { prefix: string }; deleteObjectsTransition: { condition: { maxAge: number } } }>
     }
-    assert.strictEqual(lifecycle.rules.length, 1)
-    assert.strictEqual(lifecycle.rules[0]?.conditions.prefix, "decided/")
-    assert.strictEqual(lifecycle.rules[0]?.deleteObjectsTransition.condition.maxAge, 2592000)
-    assert.strictEqual(JSON.stringify(lifecycle).includes("pending/"), false)
+    assert.deepStrictEqual(
+      lifecycle.rules.map((rule) => [rule.conditions.prefix, rule.deleteObjectsTransition.condition.maxAge]),
+      [["decided/", 2592000], ["pending/", 2592000]],
+    )
   }),
 )
 
@@ -730,32 +730,6 @@ it.effect("an approved photo is served until 30 days after review and never afte
   }),
 )
 
-it.effect("a moderator can still review and approve a pending photo older than 30 days", () =>
-  Effect.gen(function* () {
-    const origin = harness(true)
-    const id = "34343434-3434-4343-8343-343434343434"
-    yield* TestClock.setTime(DateTime.unsafeMake("2026-08-01T03:00:00.000Z"))
-    yield* post(origin, id, { photo: true })
-    origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([7]))
-
-    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
-    const queued = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() })))
-    assert.strictEqual((queued.items as Array<Record<string, unknown>>)[0]?.photoKey, `pending/${id}.jpg`)
-    const review = yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }))
-    assert.strictEqual(review.status, 200)
-    assert.deepStrictEqual([...(yield* Effect.promise(() => review.bytes()))], [7])
-    assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))).status, 404)
-
-    const approve = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "board" }),
-    }))
-    assert.strictEqual(approve.status, 200)
-    const published = yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))
-    assert.strictEqual(published.status, 200)
-    assert.deepStrictEqual([...(yield* Effect.promise(() => published.bytes()))], [7])
-  }),
-)
-
 it.effect("a takedown never brings back an expired or missing photo", () =>
   Effect.gen(function* () {
     const origin = harness(true)
@@ -844,5 +818,162 @@ it.effect("a slow photo read that crosses the cutoff is not served or rewritten"
     assert.strictEqual(origin.photos.puts.length, puts)
     const row = origin.cell("SELECT status, review_note, photo_key FROM laporan_warga WHERE id = ?", takenDownId)
     assert.deepStrictEqual({ ...row }, { status: "rejected", review_note: "tarik", photo_key: null })
+  }),
+)
+
+const decideAs = (origin: ReturnType<typeof harness>, body: Record<string, unknown>) =>
+  Effect.gen(function* () {
+    return yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
+      method: "POST", headers: yield* auth(), body: JSON.stringify(body),
+    }))
+  })
+
+const adminPhotoOf = (origin: ReturnType<typeof harness>, id: string) =>
+  Effect.gen(function* () {
+    return yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }))
+  })
+
+const queueItem = (origin: ReturnType<typeof harness>, id: string) =>
+  Effect.gen(function* () {
+    const queue = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() })))
+    return (queue.items as Array<Record<string, unknown>>).find((item) => item.id === id)
+  })
+
+it.effect("a pending photo is reviewable until 30 days after submission and never after", () =>
+  Effect.gen(function* () {
+    const origin = harness(true)
+    const id = "a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5"
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
+    yield* post(origin, id, { photo: true })
+    origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([1, 4]))
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
+    const lastSecond = yield* adminPhotoOf(origin, id)
+    assert.strictEqual(lastSecond.status, 200)
+    assert.deepStrictEqual([...(yield* Effect.promise(() => lastSecond.bytes()))], [1, 4])
+    assert.strictEqual((yield* queueItem(origin, id))?.photoExpired, false)
+
+    for (const at of ["2026-11-07T03:00:00.000Z", "2026-11-08T03:00:00.000Z"]) {
+      yield* TestClock.setTime(DateTime.unsafeMake(at))
+      const reads = origin.photos.gets.length
+      const expired = yield* adminPhotoOf(origin, id)
+      assert.strictEqual(expired.status, 404)
+      assert.strictEqual(origin.photos.gets.length, reads)
+      const item = yield* queueItem(origin, id)
+      assert.strictEqual(item?.photoExpired, true)
+      assert.strictEqual(item?.price, 16000)
+    }
+    assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))).status, 404)
+    assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`))).status, 401)
+    const row = origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id)
+    assert.deepStrictEqual({ ...row }, { status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z" })
+  }),
+)
+
+it.effect("deciding an expired pending report keeps the decision but never republishes its photo", () =>
+  Effect.gen(function* () {
+    const origin = harness(true)
+    const approvedId = "a6a6a6a6-a6a6-4a6a-8a6a-a6a6a6a6a6a6"
+    const rejectedId = "a7a7a7a7-a7a7-4a7a-8a7a-a7a7a7a7a7a7"
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-08-01T03:00:00.000Z"))
+    for (const id of [approvedId, rejectedId]) {
+      yield* post(origin, id, { photo: true, placeCode: "3273" })
+      origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([2]))
+    }
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
+    assert.strictEqual((yield* decideAs(origin, { id: approvedId, action: "approve", evidence: "receipt" })).status, 200)
+    assert.strictEqual((yield* decideAs(origin, { id: rejectedId, action: "reject", note: "foto lama" })).status, 200)
+
+    assert.deepStrictEqual(origin.photos.puts.filter((key) => key.startsWith("decided/")), [])
+    assert.deepStrictEqual([...origin.photos.objects.keys()], [])
+    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?", approvedId) }, {
+      status: "reviewed", evidence: "receipt", review_note: null, reviewed_at: "2026-10-08T03:00:00.000Z", photo_key: null,
+    })
+    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?", rejectedId) }, {
+      status: "rejected", evidence: null, review_note: "foto lama", reviewed_at: "2026-10-08T03:00:00.000Z", photo_key: null,
+    })
+    for (const id of [approvedId, rejectedId]) {
+      assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))).status, 404)
+      assert.strictEqual((yield* adminPhotoOf(origin, id)).status, 404)
+    }
+    const listed = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0")))
+    const published = (listed.rows as Array<Record<string, unknown>>).find((row) => row.id === approvedId)
+    assert.strictEqual(published?.evidence, "receipt")
+    assert.strictEqual(published?.hasPhoto, false)
+  }),
+)
+
+it.effect("a decision that reaches the pending cutoff during a slow read does not copy the photo", () =>
+  Effect.gen(function* () {
+    const runtime = yield* Effect.runtime<never>()
+    let readDelayMs = 0
+    const origin = harness(true, false, () =>
+      readDelayMs === 0 ? Promise.resolve() : Runtime.runPromise(runtime)(TestClock.adjust(Duration.millis(readDelayMs))))
+    const freshId = "a8a8a8a8-a8a8-4a8a-8a8a-a8a8a8a8a8a8"
+    const slowId = "a9a9a9a9-a9a9-4a9a-8a9a-a9a9a9a9a9a9"
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
+    for (const id of [freshId, slowId]) {
+      yield* post(origin, id, { photo: true })
+      origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([6]))
+    }
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:58.000Z"))
+    assert.strictEqual((yield* decideAs(origin, { id: freshId, action: "approve", evidence: "board" })).status, 200)
+    assert.strictEqual(origin.cell("SELECT photo_key FROM laporan_warga WHERE id = ?", freshId).photo_key, `decided/${freshId}.jpg`)
+    const shown = yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${freshId}`))
+    assert.strictEqual(shown.status, 200)
+    assert.deepStrictEqual([...(yield* Effect.promise(() => shown.bytes()))], [6])
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
+    const puts = origin.photos.puts.length
+    readDelayMs = 1200
+    assert.strictEqual((yield* decideAs(origin, { id: slowId, action: "approve", evidence: "board" })).status, 200)
+    readDelayMs = 0
+    assert.strictEqual(origin.photos.puts.length, puts)
+    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, photo_key FROM laporan_warga WHERE id = ?", slowId) }, {
+      status: "reviewed", evidence: "board", photo_key: null,
+    })
+    assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${slowId}`))).status, 404)
+  }),
+)
+
+it.effect("replaying a report after its pending cutoff mints no new upload", () =>
+  Effect.gen(function* () {
+    const origin = harness(true)
+    const id = "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5"
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
+    const first = yield* bodyOf(yield* post(origin, id, { photo: true }))
+    assert.match(String(first.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=600&/)
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:55:00.000Z"))
+    const closing = yield* bodyOf(yield* post(origin, id, { photo: true }))
+    assert.match(String(closing.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=300&/)
+
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
+    const lastSecond = yield* bodyOf(yield* post(origin, id, { photo: true }))
+    assert.match(String(lastSecond.uploadUrl), /pending\/b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5\.jpg\?X-Amz-Expires=1&/)
+
+    for (const at of ["2026-11-07T03:00:00.000Z", "2026-12-01T03:00:00.000Z"]) {
+      yield* TestClock.setTime(DateTime.unsafeMake(at))
+      const late = yield* post(origin, id, { photo: true })
+      assert.strictEqual(late.status, 200)
+      assert.deepStrictEqual(yield* bodyOf(late), { id, status: "pending", uploadUrl: null, receiptToken: null })
+    }
+    assert.strictEqual(origin.count("laporan_warga"), 1)
+    assert.deepStrictEqual({ ...origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id) }, {
+      status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z",
+    })
+  }),
+)
+
+it.effect("the real signer never grants more than the time it is given, capped at 600 seconds", () =>
+  Effect.gen(function* () {
+    const config = { accountId: "acct", accessKeyId: "AKIDEXAMPLE", secretAccessKey: "synthetic-secret", bucket: "monitor-pangan-laporan" }
+    const nowMs = DateTime.unsafeMake("2026-11-07T02:59:59.000Z").epochMillis
+    const short = new URL(yield* presignPendingPut(config, "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5", nowMs, 1))
+    assert.strictEqual(short.searchParams.get("X-Amz-Expires"), "1")
+    const long = new URL(yield* presignPendingPut(config, "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5", nowMs, 86400))
+    assert.strictEqual(long.searchParams.get("X-Amz-Expires"), "600")
   }),
 )

@@ -4,7 +4,7 @@ import { DecideBodySchema, ReceiptTokenSchema, SubmitBodySchema } from "#/data/l
 import { todayInJakarta } from "#/lib/jakarta-today.ts"
 import { LIST_PAGE_SIZE } from "#/lib/laporan.ts"
 import { isSameOrigin, requireAdmin } from "./admin-auth.ts"
-import { presignPendingPut, type PresignConfig, SignError } from "./r2-sign.ts"
+import { PRESIGN_EXPIRES_SEC, presignPendingPut, type PresignConfig, SignError } from "./r2-sign.ts"
 import {
   CursorRejected,
   DecisionConflict,
@@ -21,7 +21,7 @@ export class LaporanEdge extends Context.Tag("LaporanEdge")<
   {
     readonly siteKey: string | null
     readonly verify: (token: string) => Effect.Effect<void, TurnstileRejected>
-    readonly presign: ((id: string, nowMs: number) => Effect.Effect<string, SignError>) | null
+    readonly presign: ((id: string, nowMs: number, expiresSec: number) => Effect.Effect<string, SignError>) | null
   }
 >() {}
 
@@ -71,7 +71,7 @@ export const laporanEdgeFromEnv = (env: {
   return Layer.succeed(LaporanEdge, {
     siteKey: env.TURNSTILE_SITE_KEY ?? null,
     verify: (token) => verifyTurnstileToken(token, env.TURNSTILE_SECRET ?? ""),
-    presign: config == null ? null : (id, nowMs) => presignPendingPut(config, id, nowMs),
+    presign: config == null ? null : (id, nowMs, expiresSec) => presignPendingPut(config, id, nowMs, expiresSec),
   })
 }
 
@@ -142,7 +142,7 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const store = yield* LaporanStore
     const read = yield* store.publicPhoto(id)
     const now = yield* DateTime.now
-    if (read == null || read.availableUntilMs == null || now.epochMillis >= read.availableUntilMs) {
+    if (read == null || now.epochMillis >= read.availableUntilMs) {
       return json({ error: "missing" }, 404)
     }
     return photoResponse(read.photo.body, publicPhotoCache(read.availableUntilMs, now.epochMillis))
@@ -223,9 +223,15 @@ const submitReport = Effect.fn("Laporan.submit")(function* (request: Request) {
   const seenOn = yield* todayInJakarta()
   const now = yield* DateTime.now
   const saved = yield* store.submit(body, seenOn, DateTime.formatIso(now))
+  const signedAt = yield* DateTime.now
+  // An upload URL never outlives the pending photo's cutoff, so it cannot restart an expired object.
+  const remainingSec =
+    saved.photoExpiresAtMs == null ? 0 : Math.floor((saved.photoExpiresAtMs - signedAt.epochMillis) / 1000)
   const uploadUrl =
-    saved.photoKey != null && saved.photoKey.startsWith("pending/") && edge.presign != null
-      ? yield* edge.presign(saved.id, now.epochMillis).pipe(Effect.catchAll(() => Effect.succeed(null)))
+    saved.photoKey != null && saved.photoKey.startsWith("pending/") && edge.presign != null && remainingSec >= 1
+      ? yield* edge
+          .presign(saved.id, signedAt.epochMillis, Math.min(PRESIGN_EXPIRES_SEC, remainingSec))
+          .pipe(Effect.catchAll(() => Effect.succeed(null)))
       : null
   // Preserve the generic acknowledgment: replaying a UUID cannot reveal a decision.
   return json({ id: saved.id, status: "pending", uploadUrl, receiptToken: saved.receiptToken })

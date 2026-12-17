@@ -43,9 +43,9 @@ const amzStamp = (nowMs: number): { dateStamp: string; amzDate: string } => {
 
 /**
  * SigV4 PUT for `pending/<id>.jpg`. The key is chosen here, not by the browser.
- * Expires in 600 seconds. Unsigned payload, host is the only signed header.
+ * Expires in `expiresSec`, at most 600 seconds. Unsigned payload, host is the only signed header.
  */
-export const presignPendingPut = (config: PresignConfig, id: string, nowMs: number) =>
+export const presignPendingPut = (config: PresignConfig, id: string, nowMs: number, expiresSec: number) =>
   Effect.gen(function* () {
     const { dateStamp, amzDate } = amzStamp(nowMs)
     const host = `${config.accountId}.r2.cloudflarestorage.com`
@@ -57,7 +57,7 @@ export const presignPendingPut = (config: PresignConfig, id: string, nowMs: numb
       ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
       ["X-Amz-Credential", credential],
       ["X-Amz-Date", amzDate],
-      ["X-Amz-Expires", String(PRESIGN_EXPIRES_SEC)],
+      ["X-Amz-Expires", String(Math.min(PRESIGN_EXPIRES_SEC, expiresSec))],
       ["X-Amz-SignedHeaders", "host"],
     ]
       .map(([name, value]) => [encodeURIComponent(name ?? ""), encodeURIComponent(value ?? "")] as const)

@@ -110,6 +110,7 @@ export const AdminPendingSchema = Schema.Struct({
   alias: Schema.NullOr(Schema.String),
   submittedAt: Schema.String,
   photoKey: Schema.NullOr(Schema.String),
+  photoExpired: Schema.Boolean,
   pihpsPrice: Schema.NullOr(Schema.Number),
 })
 

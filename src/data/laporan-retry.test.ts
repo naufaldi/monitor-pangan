@@ -5,7 +5,6 @@ import { adminAuthFromEnv } from "../worker/admin-auth.ts"
 import { migrationStatements, type D1Database, type D1Prepared } from "../worker/d1-store.ts"
 import { handleLaporan, laporanHttpError, LaporanEdge, TurnstileRejected } from "../worker/laporan-http.ts"
 import { laporanStoreLayer, type PhotoBucket } from "../worker/laporan-store.ts"
-import { PRESIGN_EXPIRES_SEC } from "../worker/r2-sign.ts"
 import { postReport } from "./laporan-client.ts"
 import { isDefiniteReject, retryBody, type ReportAttempt } from "./laporan-retry.ts"
 
@@ -65,9 +64,9 @@ const makeOrigin = (presign: boolean) => {
     siteKey: "site-key",
     verify: (token) => (token === "ok" ? Effect.void : Effect.fail(new TurnstileRejected())),
     presign: presign
-      ? (id, nowMs) =>
+      ? (id, nowMs, expiresSec) =>
           Effect.succeed(
-            `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${PRESIGN_EXPIRES_SEC}&X-Amz-Date=${nowMs}`,
+            `https://acct.r2.cloudflarestorage.com/monitor-pangan-laporan/pending/${id}.jpg?X-Amz-Expires=${expiresSec}&X-Amz-Date=${nowMs}`,
           )
       : null,
   }

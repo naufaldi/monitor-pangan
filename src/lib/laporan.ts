@@ -5,7 +5,7 @@ import type { Outlet, PublicReport } from "#/data/laporan.ts"
 /** Reviewed reports shown by default, counted in civil days including today. */
 export const WINDOW_DAYS = 30
 
-/** A decided object is treated as gone once it is this old. The lifecycle rule uses the same span. */
+/** A report photo is treated as gone once it is this old. Both lifecycle rules use the same span. */
 export const PHOTO_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
 export const LIST_PAGE_SIZE = 20
@@ -26,12 +26,15 @@ export function inWindow(seenOn: string, today: string): boolean {
   return seenOn >= windowStart(today) && seenOn <= today
 }
 
-/** The instant a decided photo stops being served, counted from the decision. Null when the decision time is unknown. */
-export function photoExpiresAt(reviewedAt: string | null): number | null {
-  if (reviewedAt == null) return null
-  const reviewed = DateTime.make(reviewedAt)
-  if (Option.isNone(reviewed)) return null
-  return reviewed.value.epochMillis + PHOTO_RETENTION_MS
+/**
+ * The instant a photo stops being served: 30 days after the decision for a decided photo,
+ * 30 days after submission for a pending one. Null when that time is unknown.
+ */
+export function photoExpiresAt(startedAt: string | null): number | null {
+  if (startedAt == null) return null
+  const started = DateTime.make(startedAt)
+  if (Option.isNone(started)) return null
+  return started.value.epochMillis + PHOTO_RETENTION_MS
 }
 
 /**
