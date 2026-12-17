@@ -49,6 +49,22 @@
   --ease-reveal: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-glyph-rise: glyph-rise var(--duration-reveal) var(--ease-reveal);
   --animate-glyph-fall: glyph-fall var(--duration-reveal) var(--ease-reveal);
+  --animate-receipt-stamp: receipt-stamp var(--duration-reveal) var(--ease-reveal) both;
+  --animate-kain: kain calc(3 * var(--duration-reveal)) var(--ease-control);
+
+  @keyframes kain {
+    from { transform: translateX(24px); }
+  }
+
+  @keyframes receipt-stamp {
+    from {
+      opacity: 0.35;
+      transform: translateY(-3px) rotate(-4deg) scaleX(0.65);
+    }
+    65% {
+      transform: translateY(1px) scaleX(1.04);
+    }
+  }
 
   @keyframes glyph-rise {
     from {

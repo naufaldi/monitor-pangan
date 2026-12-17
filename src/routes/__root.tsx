@@ -43,12 +43,13 @@ function Shell() {
   const homeDate = dates == null ? undefined : homeSelectedDate(parseHomeSearch(search, dates), dates, latestLiveDate())
   const badge = useDataBadge(homeDate)
   const pihpsBadge = isOfficialPricePath(pathname)
+  const belanja = /^\/belanja-100rb\/?$/.test(pathname)
   return (
     <div className="min-h-svh text-ink">
       <MarketAwning />
       <header className="mx-auto w-full max-w-6xl px-4">
         <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <h1>
+          <h1 className={belanja ? "max-sm:basis-full" : undefined}>
             <Link to="/" className={focusRing}><MarketBrand /></Link>
           </h1>
           {pihpsBadge ? (
@@ -63,7 +64,7 @@ function Shell() {
           <Navbar />
         </div>
       </header>
-      {pihpsBadge && pathname !== "/" ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness /></div> : null}
+      {pihpsBadge && pathname !== "/" ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness reserveSpace={belanja} /></div> : null}
       <Outlet />
     </div>
   )
