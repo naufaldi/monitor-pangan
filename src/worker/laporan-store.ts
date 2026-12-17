@@ -49,6 +49,8 @@ export type AdminPending = {
   alias: string | null
   submittedAt: string
   photoKey: string | null
+  /** The photo passed its 30-day pending cutoff and can no longer be opened or published. */
+  photoExpired: boolean
   pihpsPrice: number | null
 }
 
@@ -79,10 +81,9 @@ export interface StoredPhoto {
   readonly body: ReadableStream | Uint8Array | ArrayBuffer
 }
 
-/** `availableUntilMs` is null for a pending photo, which has no read cutoff yet. */
 export type PhotoRead = {
   readonly photo: StoredPhoto
-  readonly availableUntilMs: number | null
+  readonly availableUntilMs: number
 }
 
 export interface PhotoBucket {
@@ -320,9 +321,11 @@ const toPublic = (row: DbRow, nowMs: number): PublicReport | null => {
   }
 }
 
+const isBefore = (nowMs: number, expiresAt: number | null) => expiresAt != null && nowMs < expiresAt
+
 /** Reads the clock at the moment of the check, so slow D1 or R2 calls cannot carry a photo past its cutoff. */
 const beforeCutoff = (expiresAt: number | null) =>
-  Clock.currentTimeMillis.pipe(Effect.map((nowMs) => expiresAt != null && nowMs < expiresAt))
+  Clock.currentTimeMillis.pipe(Effect.map((nowMs) => isBefore(nowMs, expiresAt)))
 
 /** D1 + R2 implementation of the citizen-report lane. */
 export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
@@ -348,14 +351,18 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       id,
     ).pipe(Effect.map((out) => out.results[0] ?? null))
 
-  const settlePhoto = (id: string, photoKey: string | null, step: PhotoStep, reviewedAt: string | null) =>
+  const settlePhoto = (row: DbRow, step: PhotoStep) =>
     Effect.gen(function* () {
+      const { id, photo_key: photoKey } = row
       if (step === "none" || photoKey == null) return photoKey
       if (step === "move") {
         const pending = `pending/${id}.jpg`
         if (photoKey !== pending) return null
+        // Copying starts a new 30-day window, so an expired pending photo is dropped instead.
+        const pendingExpiresAt = photoExpiresAt(row.submitted_at)
+        if (!(yield* beforeCutoff(pendingExpiresAt))) return null
         const object = yield* Effect.tryPromise({ try: () => bucket.get(pending), catch: storeError })
-        if (object == null) return null
+        if (object == null || !(yield* beforeCutoff(pendingExpiresAt))) return null
         const decided = `decided/${id}.jpg`
         yield* Effect.tryPromise({
           try: () => bucket.put(decided, object.body, { httpMetadata: { contentType: "image/jpeg" } }),
@@ -366,7 +373,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       const decided = `decided/${id}.jpg`
       if (photoKey !== decided) return photoKey
       // Rewriting restarts both retention clocks, so an expired or missing photo is dropped instead.
-      const expiresAt = photoExpiresAt(reviewedAt)
+      const expiresAt = photoExpiresAt(row.reviewed_at)
       if (!(yield* beforeCutoff(expiresAt))) return null
       const object = yield* Effect.tryPromise({ try: () => bucket.get(decided), catch: storeError })
       if (object == null || !(yield* beforeCutoff(expiresAt))) return null
@@ -389,7 +396,11 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
         return yield* Effect.fail(new SubmitRejected({ message: "invalid" }))
       }
       const existing = yield* load(body.id)
-      if (existing != null) return { id: existing.id, created: false, photoKey: existing.photo_key, receiptToken: null }
+      if (existing != null) {
+        // A replay after the pending cutoff gets no upload, so an expired photo cannot be replaced.
+        const replaceable = existing.photo_key === `pending/${existing.id}.jpg` && (yield* beforeCutoff(photoExpiresAt(existing.submitted_at)))
+        return { id: existing.id, created: false, photoKey: replaceable ? existing.photo_key : null, receiptToken: null }
+      }
       const receiptToken = yield* newReceiptToken.pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
       const receiptHash = yield* hashReceiptToken(receiptToken).pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
       const photoKey = body.photo ? `pending/${body.id}.jpg` : null
@@ -483,6 +494,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
          WHERE l.status = 'pending'
          ORDER BY l.submitted_at ASC, l.id ASC`,
       )
+      const nowMs = yield* Clock.currentTimeMillis
       return out.results.flatMap((row) => {
         const admin = toAdmin(row, 0, row.pihps_price)
         if (admin == null || admin.status !== "pending") return []
@@ -496,6 +508,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
           alias: admin.alias,
           submittedAt: admin.submittedAt,
           photoKey: admin.photoKey,
+          photoExpired: admin.photoKey != null && !isBefore(nowMs, photoExpiresAt(row.submitted_at)),
           pihpsPrice: admin.pihpsPrice,
         }
         return [item]
@@ -546,12 +559,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
         if (row == null) return yield* Effect.fail(new LaporanStoreError({ message: "row" }))
         return { changed: false, row }
       }
-      const photoKey = yield* settlePhoto(
-        current.id,
-        current.photo_key,
-        current.photo_key == null ? "none" : plan.photo,
-        current.reviewed_at,
-      )
+      const photoKey = yield* settlePhoto(current, current.photo_key == null ? "none" : plan.photo)
       const written = yield* exec(
         `UPDATE laporan_warga
          SET status = ?, evidence = ?, review_note = ?, reviewed_at = ?, photo_key = ?
@@ -565,7 +573,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
         status,
       )
       if (changesOf(written) === 0) return yield* Effect.fail(new DecisionConflict())
-      if (plan.photo === "move" && current.photo_key != null && photoKey != null) {
+      if (plan.photo === "move" && current.photo_key === `pending/${current.id}.jpg`) {
         // Until the decision commits, the pending row must still point to a readable photo.
         const pending = current.photo_key
         yield* Effect.tryPromise({ try: () => bucket.delete(pending), catch: storeError }).pipe(
@@ -592,12 +600,11 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       } else if (photoKey !== pending && photoKey !== decided) {
         return null
       }
-      // A decided photo expires on the decision clock even when lifecycle deletion is late.
-      const availableUntilMs = photoKey === decided ? photoExpiresAt(row.reviewed_at) : null
-      if (photoKey === decided && !(yield* beforeCutoff(availableUntilMs))) return null
+      // Both clocks hold even when lifecycle deletion is late: decision time for decided, submission time for pending.
+      const availableUntilMs = photoExpiresAt(photoKey === decided ? row.reviewed_at : row.submitted_at)
+      if (availableUntilMs == null || !(yield* beforeCutoff(availableUntilMs))) return null
       const photo = yield* Effect.tryPromise({ try: () => bucket.get(photoKey), catch: storeError })
-      if (photo == null) return null
-      if (photoKey === decided && !(yield* beforeCutoff(availableUntilMs))) return null
+      if (photo == null || !(yield* beforeCutoff(availableUntilMs))) return null
       return { photo, availableUntilMs }
     })
 

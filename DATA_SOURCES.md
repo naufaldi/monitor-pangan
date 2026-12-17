@@ -180,17 +180,26 @@ rewrite it; the report keeps its decision and loses only the photo link.
   `/foto/:id` and on the signed-in `/api/admin/foto/:id`, even if the object
   still exists. The public cache lifetime is cut so it never outlasts that
   cutoff. `hasPhoto` uses the same cutoff.
-- One lifecycle rule, in `r2-lifecycle.json`, deletes objects under `decided/`
-  30 days after the object was written (2,592,000 seconds). R2 usually removes
-  them within 24 hours of that, so the Worker cutoff always comes first and
-  the rule only removes the bytes.
-- Pending objects are not auto-deleted and moderators can read them at any
-  age. There is no retention cron. A 30-day `pending/` expiry is proposed but
-  not enabled. It needs the owner's approval because it would remove a photo
-  from a report still waiting for review.
+- A pending photo stops being served to moderators 30 days after the report's
+  `submitted_at`. The queue then shows "Foto kedaluwarsa" instead of the photo,
+  and the report can still be approved or rejected. Deciding it keeps the
+  status, evidence and note, but the photo is not copied to `decided/` (that
+  would start a new 30-day window). The photo link is cleared and the pending
+  object is removed, as after any decision. Re-sending the same report after
+  the cutoff gets no upload URL. A decision made before the cutoff still
+  copies the photo, which is then public for 30 days after `reviewed_at`.
+- `r2-lifecycle.json` has two rules: `decided/` and `pending/` objects are
+  deleted 30 days (2,592,000 seconds) after the object was written. R2 usually
+  removes them within 24 hours of that. A pending object is written by the
+  browser upload after `submitted_at` (the upload URL lasts 600 seconds), and
+  an early re-send can rewrite it later still. A decided object is written
+  just before `reviewed_at` is saved. So the Worker cutoff always comes first,
+  and the rules only remove the bytes. There is no retention cron.
 
-Apply the rule yourself when the remote bucket exists. This remote R2 mutation
-needs separate authorization and was not run by this change:
+Rollout order: deploy the Worker and queue notice first, then apply the rules.
+Applying the `pending/` rule first would leave moderators with broken photos
+and no explanation. Applying the rules is a remote R2 mutation that needs
+separate authorization, and this change did not run it:
 
 ```sh
 rtk pnpm exec wrangler r2 bucket lifecycle set monitor-pangan-laporan --file r2-lifecycle.json

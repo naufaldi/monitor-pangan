@@ -12,6 +12,19 @@
           "maxAge": 2592000
         }
       }
+    },
+    {
+      "id": "pending-30-days",
+      "enabled": true,
+      "conditions": {
+        "prefix": "pending/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 2592000
+        }
+      }
     }
   ]
 }

@@ -142,7 +142,7 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const store = yield* LaporanStore
     const read = yield* store.publicPhoto(id)
     const now = yield* DateTime.now
-    if (read == null || read.availableUntilMs == null || now.epochMillis >= read.availableUntilMs) {
+    if (read == null || now.epochMillis >= read.availableUntilMs) {
       return json({ error: "missing" }, 404)
     }
     return photoResponse(read.photo.body, publicPhotoCache(read.availableUntilMs, now.epochMillis))
