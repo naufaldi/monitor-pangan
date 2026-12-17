@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Layer } from "effect"
+import { Clock, Context, Data, Effect, Layer } from "effect"
 import { COMMODITIES } from "#/data/catalog.ts"
 import {
   aliasHasUrl,
@@ -137,8 +137,8 @@ export class LaporanStore extends Context.Tag("LaporanStore")<
       nowIso: string,
       nowMs: number,
     ) => Effect.Effect<DecideResult, DecisionConflict | ReportMissing | LaporanStoreError>
-    readonly publicPhoto: (id: string, nowMs: number) => Effect.Effect<PhotoRead | null, LaporanStoreError>
-    readonly adminPhoto: (id: string, nowMs: number) => Effect.Effect<PhotoRead | null, LaporanStoreError>
+    readonly publicPhoto: (id: string) => Effect.Effect<PhotoRead | null, LaporanStoreError>
+    readonly adminPhoto: (id: string) => Effect.Effect<PhotoRead | null, LaporanStoreError>
     readonly receiptStatus: (id: string, token: string) => Effect.Effect<ReceiptStatus | null, LaporanStoreError>
   }
 >() {}
@@ -320,6 +320,10 @@ const toPublic = (row: DbRow, nowMs: number): PublicReport | null => {
   }
 }
 
+/** Reads the clock at the moment of the check, so slow D1 or R2 calls cannot carry a photo past its cutoff. */
+const beforeCutoff = (expiresAt: number | null) =>
+  Clock.currentTimeMillis.pipe(Effect.map((nowMs) => expiresAt != null && nowMs < expiresAt))
+
 /** D1 + R2 implementation of the citizen-report lane. */
 export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
   const ready = ensureMigrated(db).pipe(
@@ -344,7 +348,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       id,
     ).pipe(Effect.map((out) => out.results[0] ?? null))
 
-  const settlePhoto = (id: string, photoKey: string | null, step: PhotoStep, reviewedAt: string | null, nowMs: number) =>
+  const settlePhoto = (id: string, photoKey: string | null, step: PhotoStep, reviewedAt: string | null) =>
     Effect.gen(function* () {
       if (step === "none" || photoKey == null) return photoKey
       if (step === "move") {
@@ -363,9 +367,9 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       if (photoKey !== decided) return photoKey
       // Rewriting restarts both retention clocks, so an expired or missing photo is dropped instead.
       const expiresAt = photoExpiresAt(reviewedAt)
-      if (expiresAt == null || nowMs >= expiresAt) return null
+      if (!(yield* beforeCutoff(expiresAt))) return null
       const object = yield* Effect.tryPromise({ try: () => bucket.get(decided), catch: storeError })
-      if (object == null) return null
+      if (object == null || !(yield* beforeCutoff(expiresAt))) return null
       yield* Effect.tryPromise({
         try: () => bucket.put(decided, object.body, { httpMetadata: { contentType: "image/jpeg" } }),
         catch: storeError,
@@ -547,7 +551,6 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
         current.photo_key,
         current.photo_key == null ? "none" : plan.photo,
         current.reviewed_at,
-        nowMs,
       )
       const written = yield* exec(
         `UPDATE laporan_warga
@@ -576,7 +579,7 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       return { changed: true, row }
     })
 
-  const readPhoto = (id: string, mode: "public" | "admin", nowMs: number) =>
+  const readPhoto = (id: string, mode: "public" | "admin") =>
     Effect.gen(function* () {
       yield* ready
       const row = yield* load(id)
@@ -591,9 +594,11 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       }
       // A decided photo expires on the decision clock even when lifecycle deletion is late.
       const availableUntilMs = photoKey === decided ? photoExpiresAt(row.reviewed_at) : null
-      if (photoKey === decided && (availableUntilMs == null || nowMs >= availableUntilMs)) return null
+      if (photoKey === decided && !(yield* beforeCutoff(availableUntilMs))) return null
       const photo = yield* Effect.tryPromise({ try: () => bucket.get(photoKey), catch: storeError })
-      return photo == null ? null : { photo, availableUntilMs }
+      if (photo == null) return null
+      if (photoKey === decided && !(yield* beforeCutoff(availableUntilMs))) return null
+      return { photo, availableUntilMs }
     })
 
   return Layer.succeed(LaporanStore, {
@@ -602,8 +607,8 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
     pending,
     reviewedPage,
     decide,
-    publicPhoto: (id, nowMs) => readPhoto(id, "public", nowMs),
-    adminPhoto: (id, nowMs) => readPhoto(id, "admin", nowMs),
+    publicPhoto: (id) => readPhoto(id, "public"),
+    adminPhoto: (id) => readPhoto(id, "admin"),
     receiptStatus,
   })
 }

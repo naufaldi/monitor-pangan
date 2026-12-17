@@ -94,10 +94,8 @@ const uuidParam = (value: string): string | null =>
 const PUBLIC_PHOTO_MAX_AGE_SEC = 600
 
 /** A shared cache must not keep a photo past its cutoff. */
-const publicPhotoCache = (availableUntilMs: number | null, nowMs: number) => {
-  const remaining = availableUntilMs == null ? PUBLIC_PHOTO_MAX_AGE_SEC : Math.floor((availableUntilMs - nowMs) / 1000)
-  return `public, max-age=${Math.max(0, Math.min(PUBLIC_PHOTO_MAX_AGE_SEC, remaining))}`
-}
+const publicPhotoCache = (availableUntilMs: number, nowMs: number) =>
+  `public, max-age=${Math.max(0, Math.min(PUBLIC_PHOTO_MAX_AGE_SEC, Math.floor((availableUntilMs - nowMs) / 1000)))}`
 
 const photoResponse = (body: ReadableStream | Uint8Array | ArrayBuffer, cache: string) =>
   new Response(body, {
@@ -142,9 +140,11 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const id = uuidParam(publicPhoto[1] ?? "")
     if (id == null) return json({ error: "missing" }, 404)
     const store = yield* LaporanStore
+    const read = yield* store.publicPhoto(id)
     const now = yield* DateTime.now
-    const read = yield* store.publicPhoto(id, now.epochMillis)
-    if (read == null) return json({ error: "missing" }, 404)
+    if (read == null || read.availableUntilMs == null || now.epochMillis >= read.availableUntilMs) {
+      return json({ error: "missing" }, 404)
+    }
     return photoResponse(read.photo.body, publicPhotoCache(read.availableUntilMs, now.epochMillis))
   }
 
@@ -173,8 +173,7 @@ export const handleLaporan = Effect.fn("Laporan.handle")(function* (request: Req
     const id = uuidParam(adminPhoto[1] ?? "")
     if (id == null) return json({ error: "missing" }, 404)
     const store = yield* LaporanStore
-    const now = yield* DateTime.now
-    const read = yield* store.adminPhoto(id, now.epochMillis)
+    const read = yield* store.adminPhoto(id)
     if (read == null) return json({ error: "missing" }, 404)
     return photoResponse(read.photo.body, "private, no-store")
   }
