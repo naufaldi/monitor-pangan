@@ -40,10 +40,11 @@ export function VintageProvider({ children, enabled = true }: { children: ReactN
     attempted.current = true
     setFreshness((previous) => ({ ...previous, status: "loading" }))
     void Effect.runPromise(Effect.all({
-      prices: Effect.either(prices ? Effect.asVoid(refreshFreshPrices()) : Effect.void),
+      prices: Effect.either(prices ? Effect.asVoid(refreshFreshPrices()) : Effect.void).pipe(
+        Effect.tap(() => Effect.sync(() => setRev((n) => n + 1))),
+      ),
       health: Effect.either(fetchPihpsHealth()),
     }, { concurrency: 2 }).pipe(Effect.tap(({ prices, health }) => Effect.sync(() => {
-      setRev((n) => n + 1)
       setFreshness((previous) => ({
         status: "ready", refreshFailed: prices._tag === "Left", healthFailed: health._tag === "Left",
         health: health._tag === "Right" ? health.right : previous.health,

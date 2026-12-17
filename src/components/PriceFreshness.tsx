@@ -4,7 +4,8 @@ import { formatDateLong } from "#/lib/format.ts"
 import { formatHealthTime } from "#/data/health-copy.ts"
 
 export function healthStatusCopy(state: FreshnessState): string {
-  if (state.status === "idle" || state.status === "loading") return "Memeriksa pembaruan PIHPS…"
+  if (state.status === "idle") return "Status PIHPS akan dicek di latar belakang."
+  if (state.status === "loading") return "Memeriksa PIHPS di latar belakang…"
   if (state.healthFailed) return "Status pembaruan PIHPS belum dapat diperiksa."
   switch (state.health?.status) {
     case "ok": return "Pemeriksaan PIHPS selesai."
@@ -16,20 +17,20 @@ export function healthStatusCopy(state: FreshnessState): string {
 }
 
 /** Pipeline-wide health. It does not describe the selected commodity's coverage. */
-export function PriceFreshness() {
+export function PriceFreshness({ reserveSpace = false }: { reserveSpace?: boolean } = {}) {
   const { freshness, retry } = usePriceFreshness()
   const health = freshness.health
   const loading = freshness.status === "loading" || freshness.status === "idle"
   const needsRetry = freshness.refreshFailed || freshness.healthFailed || health?.status === "degraded" || health?.status === "unavailable"
   return (
     <Card className="px-4 py-2 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-3", reserveSpace && "min-h-23 sm:min-h-12")}>
         <div role={needsRetry && !loading ? "alert" : "status"} className="py-1">
           <p className={cn("font-semibold", needsRetry && !loading && "text-ember")}>{healthStatusCopy(freshness)}</p>
           {freshness.refreshFailed ? <p>Harga yang sudah tersedia tetap ditampilkan. Pembaruan harga gagal; data belum dapat dipastikan mutakhir.</p> : null}
           {health != null ? <p className="text-slate">Observasi terakhir{freshness.healthFailed ? " (pemeriksaan sebelumnya)" : ""}: {health.latestPricedDate == null ? "belum tersedia" : formatDateLong(health.latestPricedDate)}.</p> : null}
         </div>
-        {!loading || needsRetry ? <Button onClick={retry} disabled={loading}>{needsRetry ? "Coba lagi" : "Periksa lagi"}</Button> : null}
+        {reserveSpace || !loading || needsRetry ? <Button onClick={retry} disabled={loading}>{needsRetry ? "Coba lagi" : "Periksa lagi"}</Button> : null}
       </div>
       <details className="disclosure-reveal group text-slate">
         <summary
