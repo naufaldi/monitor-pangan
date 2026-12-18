@@ -1,11 +1,8 @@
-import { copyFileSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 
 import { ROUTE_SEO, SITE_ORIGIN, routeShellHtml, seoHeadTags, stampRouteHtml } from "../src/seo.ts"
 
-const shellPath = "dist/client/_shell.html"
 const indexPath = "dist/client/index.html"
-if (!existsSync(shellPath)) throw new Error("stamp: missing dist/client/_shell.html")
-copyFileSync(shellPath, indexPath)
 
 const index = readFileSync(indexPath, "utf8")
 if (!index.includes(`<title>${ROUTE_SEO.home.title}</title>`)) {
@@ -56,4 +53,16 @@ const required = [
 ]
 for (const file of required) {
   if (!existsSync(file) || statSync(file).size === 0) throw new Error(`stamp: missing ${file}`)
+}
+
+// Check the files actually served to visitors, before any client scripts can run.
+for (const file of [
+  indexPath,
+  ...pages.map(([, dest]) => dest),
+  ...["admin", "belanja-100rb", "laporan-status"].map(id => `dist/client/${id}/index.html`),
+]) {
+  const main = readFileSync(file, "utf8").match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
+  if (!main?.includes('role="status"') || !/Memuat|Memeriksa/.test(main)) {
+    throw new Error(`stamp: ${file} has no loading status before hydration`)
+  }
 }

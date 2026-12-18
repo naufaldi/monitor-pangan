@@ -24,6 +24,7 @@ export {
 export { tableClass, tdClass, thClass } from "./table.ts"
 export type { CellAlign } from "./table.ts"
 export { StatusMessage } from "./status.tsx"
+export { LoadingPanel, LoadingStamp } from "./loading.tsx"
 export type { StatusTone } from "./status.tsx"
 export { Delta, directionGlyph, directionTextClass, settleGlyphClass } from "./delta.tsx"
 export { PriceAmount, PriceTag } from "./price-tag.tsx"

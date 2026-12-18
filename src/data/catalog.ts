@@ -23,5 +23,8 @@ export const COMMODITIES: Commodity[] = [
   { id: "minyak-goreng", name: "Minyak Goreng", unit: "liter", group: "Bahan pokok", anchor: 23000 },
 ]
 
+export const featuredCommodities = ["beras", "cabai-merah", "bawang-merah", "telur-ayam", "bawang-putih", "cabai-rawit"]
+  .map((id) => COMMODITIES.find((item) => item.id === id)!)
+
 /** Mock trading-day snapshots (Mon–Fri mirrors PIHPS survey days). */
 export const MOCK_DATES = ["2026-09-14", "2026-09-15", "2026-09-16"]
