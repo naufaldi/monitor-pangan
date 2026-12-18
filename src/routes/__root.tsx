@@ -7,20 +7,23 @@ import { useDataBadge, useToday, VintageProvider } from "../data/vintage.tsx"
 import { dataBadgeTone, latestLiveDate, provider } from "../data/snapshot-provider.ts"
 import { homeSelectedDate, parseHomeSearch } from "../lib/commodity-search.ts"
 import { formatDateShort } from "../lib/format.ts"
-import { seoLinks, seoMeta, seoScripts, THEME_COLOR } from "../seo.ts"
+import { ROUTE_SEO, seoLinks, seoMeta, seoScripts, THEME_COLOR } from "../seo.ts"
 import appCss from "../styles.css?url"
 
 export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: THEME_COLOR },
-      ...seoMeta("home"),
-    ],
-    links: [{ rel: "stylesheet", href: appCss }, ...seoLinks("home")],
-    scripts: seoScripts("home"),
-  }),
+  head: ({ matches }) => {
+    const hasPageSeo = Object.values(ROUTE_SEO).some(page => page.path === matches.at(-1)?.pathname)
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "theme-color", content: THEME_COLOR },
+        ...seoMeta("home"),
+      ],
+      links: [{ rel: "stylesheet", href: appCss }, ...(hasPageSeo ? [] : seoLinks("home"))],
+      scripts: hasPageSeo ? [] : seoScripts("home"),
+    }
+  },
   component: RootComponent,
   shellComponent: RootDocument,
   notFoundComponent: NotFoundPage,
@@ -43,13 +46,13 @@ function Shell() {
   const homeDate = dates == null ? undefined : homeSelectedDate(parseHomeSearch(search, dates), dates, latestLiveDate())
   const badge = useDataBadge(homeDate)
   const pihpsBadge = isOfficialPricePath(pathname)
-  const belanja = /^\/belanja-100rb\/?$/.test(pathname)
+  const showFreshness = pihpsBadge && pathname !== "/"
   return (
     <div className="min-h-svh text-ink">
       <MarketAwning />
       <header className="mx-auto w-full max-w-6xl px-4">
         <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <h1 className={belanja ? "max-sm:basis-full" : undefined}>
+          <h1 className={showFreshness ? "max-sm:basis-full" : undefined}>
             <Link to="/" className={focusRing}><MarketBrand /></Link>
           </h1>
           {pihpsBadge ? (
@@ -64,7 +67,7 @@ function Shell() {
           <Navbar />
         </div>
       </header>
-      {pihpsBadge && pathname !== "/" ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness reserveSpace={belanja} /></div> : null}
+      {showFreshness ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness reserveSpace /></div> : null}
       <Outlet />
     </div>
   )

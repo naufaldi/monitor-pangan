@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { Card, CommodityArt, FieldSelect, PageShell, PriceAmount, SectionHeader, StatusMessage } from "@monitor-pangan/ui"
+import { Card, CommodityArt, FieldSelect, LoadingStamp, PageShell, PriceAmount, SectionHeader, StatusMessage } from "@monitor-pangan/ui"
 import groceries from "#/components/belanja/belanja.svg"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { isOfficialSurveyDate, isSnapshotLoaded, liveSurveyDates, provider } from "#/data/snapshot-provider.ts"
@@ -108,11 +108,7 @@ function BelanjaPage({ pending = false }: { pending?: boolean }) {
                           )}
                         </div>
                         {loading ? (
-                          <span
-                            aria-hidden="true"
-                            className="ml-auto h-4 w-16 origin-right rounded-sm bg-selected motion-safe:animate-receipt-stamp"
-                            style={{ animationDelay: `calc(var(--duration-press) * ${index})` }}
-                          />
+                          <LoadingStamp index={index} className="ml-auto" />
                         ) : (
                           <span className="ml-auto shrink-0">{amount ? <PriceAmount size="compact" amount={formatRupiah(cost)} /> : "—"}</span>
                         )}

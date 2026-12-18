@@ -1,11 +1,8 @@
 import { Button, Card, CommodityArt, Delta, PageHeader, PriceAmount, priceBoardClass } from "@monitor-pangan/ui"
-import { COMMODITIES } from "#/data/catalog.ts"
+import { featuredCommodities } from "#/data/catalog.ts"
 import { isOfficialSurveyDate, isSnapshotLoaded, provider, type Snapshot } from "#/data/snapshot-provider.ts"
 import { formatDateShort, formatRupiah } from "#/lib/format.ts"
 import { surveyChange, type PreviousSnapshot } from "#/lib/previous-survey.ts"
-
-const featured = ["beras", "cabai-merah", "bawang-merah", "telur-ayam", "bawang-putih", "cabai-rawit"]
-  .map((id) => COMMODITIES.find((item) => item.id === id)!)
 
 function loaded(date: string | null, id: string) {
   return date != null && isSnapshotLoaded(date, id) ? provider.snapshot(date, id) : null
@@ -21,7 +18,7 @@ type MarketBoardProps = {
 }
 
 export function MarketBoard({ date, previousDate, commodityId, current, previous, onSelect }: MarketBoardProps) {
-  const entries = featured.map(({ id, name }) => {
+  const entries = featuredCommodities.map(({ id, name }) => {
     const selected = id === commodityId
     const snapshot = selected ? current : loaded(date, id)
     const prior = selected ? null : loaded(previousDate, id)

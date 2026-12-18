@@ -36,7 +36,6 @@ const config = defineConfig({
       ? []
       : [
           tanstackStart({
-            spa: { enabled: true },
             prerender: {
               enabled: true,
               crawlLinks: true,
