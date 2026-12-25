@@ -58,10 +58,12 @@ pnpm install
 pnpm typecheck     # tsc --noEmit
 pnpm build         # route generation plus production build
 pnpm test          # vitest run: every test file, the premerge gate
-pnpm test:fast     # every test outside scripts/ (skips the PIHPS and SP2KP pipeline tests)
-pnpm test:scripts  # only scripts/*.test.mjs, the slow pipeline tests
+pnpm test:fast     # every test outside scripts/, on every CPU
+pnpm test:scripts  # only scripts/*.test.mjs (PIHPS, SP2KP and local-stack scripts), on every CPU
 pnpm dev --port 3001
 ```
+
+To run the local D1, Worker and Vite stack together on Linux, use `node scripts/local-stack.mjs start|status|stop`. On Windows, start them manually as described in `README.md`.
 
 ## Environment variables
 
@@ -90,7 +92,7 @@ Effect is a runtime dependency. Before changing Effect code, read the effect-ts 
 - Normal (app feature or bug fix): add one test of user-visible behavior or extend an existing one.
 - Low risk (copy, styling, docs, config, or refactors covered by existing tests): no new tests. Run affected existing checks; docs-only edits need no app tests while working.
 - Every UI change: capture and inspect before and after screenshots of the same screen and steps. Link both in the PR.
-- Run `pnpm typecheck` and `pnpm build` for code changes. Run affected tests with `pnpm test <file>` while working. For broader mid-work feedback, run `pnpm test:fast`, plus `pnpm test:scripts` when you touch `scripts/`, `data/history/` or code those scripts import. The two lanes split test files by path, so together they run every file, but neither one alone is the gate. Before merging, rebase onto the latest `main` and run `pnpm test` locally on that exact commit. If `main` moves again, rerun the full suite only when the new commits touch the same packages or areas; otherwise rerun the affected tests. Do not rely on CI for this gate.
+- Run `pnpm typecheck` and `pnpm build` for code changes. Run affected tests with `pnpm test <file>` while working. For broader mid-work feedback, run `pnpm test:fast`, plus `pnpm test:scripts` when you touch `scripts/`, `data/history/` or code those scripts import. The two lanes split test files by path, so together they run every file, but neither one alone is the gate. On a 2-vCPU machine Vitest defaults to one worker; `pnpm test --maxWorkers=100%` runs the same full suite on every CPU. Before merging, rebase onto the latest `main` and run `pnpm test` locally on that exact commit. If `main` moves again, rerun the full suite only when the new commits touch the same packages or areas; otherwise rerun the affected tests. Do not rely on CI for this gate.
 - Rerun an unrelated flaky test once. If it still fails, skip it with an issue link and continue. Fix it only if it blocks all merges.
 - Do not start test-only, audit, or tooling work unless requested or it blocks a release. Note the gap in the PR. Report what you checked, the result, and any check you could not run.
 
