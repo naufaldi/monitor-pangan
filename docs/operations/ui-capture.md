@@ -56,6 +56,8 @@ After each navigation or step, it waits until all of these hold:
 - CSS animations and transitions have finished; infinite ones, such as spinners, are ignored.
 - An optional extra settle time (`--settle <ms>`, default 0) has passed.
 
+Views run in parallel, two at a time by default (`--concurrency <n>`). Each view gets its own window, and all views share one browser profile, so the HTTP cache stays warm. Cookies and local storage are shared too: if one screen's steps write state that another screen reads, pass `--concurrency 1` to run the screens in order.
+
 To capture the full page, it grows the viewport to the content height and waits for the page to settle again before taking the screenshot. Resize-driven renders, such as the trend chart's width measurement, therefore finish before the capture.
 
 ## Failures and exit codes

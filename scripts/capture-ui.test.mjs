@@ -78,12 +78,12 @@ it.scopedLive('reports a missing page, horizontal overflow and an unmet check pe
       { name: 'lebar', path: '/wide' },
       { name: 'teks', path: '/', steps: [{ expectText: 'tidak pernah muncul' }] },
     ],
-  }, ['--timeout', '1500', '--quiet', '100'])
+  }, ['--timeout', '1000', '--quiet', '100'])
   assert.strictEqual(result.code, 1, result.output)
   const errors = Object.fromEntries(log(task).entries.map((e) => [e.screen, e.captureError]))
   assert.match(errors.hilang, /returned HTTP 404/)
   assert.match(errors.lebar, /1610px wider than the 390px viewport/)
-  assert.match(errors.teks, /^step 1: timed out after 1500 ms waiting for text "tidak pernah muncul"/)
+  assert.match(errors.teks, /^step 1: timed out after 1000 ms waiting for text "tidak pernah muncul"/)
   assert.ok(!fs.existsSync(path.join(task, 'hilang__mobile__after.png')))
   assert.deepStrictEqual(pngSize(path.join(task, 'lebar__mobile__after.png')), { width: 390, height: 844 })
 }), 60_000)

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const USAGE = 'node scripts/capture-ui.mjs --task <dir> [--phase before|after] [--config <screens.json>] [--base-url <url>] [--only a,b] [--block-external] [--read-only] [--allow-remote] [--timeout <ms>] [--quiet <ms>] [--settle <ms>]'
+const USAGE = 'node scripts/capture-ui.mjs --task <dir> [--phase before|after] [--config <screens.json>] [--base-url <url>] [--only a,b] [--block-external] [--read-only] [--allow-remote] [--timeout <ms>] [--quiet <ms>] [--settle <ms>] [--concurrency <n>]'
 const DEFAULT_VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
   mobile: { width: 390, height: 844, isMobile: true, hasTouch: true },
@@ -101,6 +101,7 @@ export const loadPlan = (args) => {
     timeout: Number(args.timeout ?? config.timeout ?? 30000),
     settle: Number(args.settle ?? config.settle ?? 0),
     quiet: Number(args.quiet ?? config.quiet ?? 500),
+    concurrency: Number(args.concurrency ?? config.concurrency ?? 2),
   }
 }
 
@@ -138,7 +139,8 @@ const grace = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
 
 const launch = async (binary) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-ui-'))
-  const child = spawn(binary, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const child = spawn(binary, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const exited = new Promise((resolve) => child.once('exit', resolve))
   const endpoint = await new Promise((resolve, reject) => {
     let buf = ''
     const timer = setTimeout(() => reject(new Setup('browser did not start within 20 s: ' + binary)), 20000)
@@ -166,13 +168,21 @@ const launch = async (binary) => {
       for (const fn of listeners) fn(msg)
     }
   }
+  let lost = null
+  const lose = (reason) => {
+    lost ??= new Error('browser connection lost: ' + reason)
+    for (const { reject } of pending.values()) reject(lost)
+    pending.clear()
+  }
+  ws.onclose = () => lose('DevTools socket closed')
+  child.on('exit', (code, signal) => lose('browser exited (' + (signal ?? code) + ')'))
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    if (lost) return reject(lost)
     const n = ++id
     pending.set(n, { resolve, reject })
     ws.send(JSON.stringify({ id: n, method, params, sessionId }))
   })
   const close = async () => {
-    const exited = child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()
     await Promise.race([send('Browser.close').catch(() => {}), grace(2000)])
     await Promise.race([exited, grace(3000)])
     ws.close()
@@ -183,7 +193,8 @@ const launch = async (binary) => {
 }
 
 const openPage = async (browser, plan, vp, entry) => {
-  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank' })
+  // A window per view lets parallel views render and take input; one shared context keeps the HTTP cache warm.
+  const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', newWindow: true })
   const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
   const send = (method, params) => browser.send(method, params, sessionId)
   const inflight = new Map()
@@ -262,7 +273,7 @@ const openPage = async (browser, plan, vp, entry) => {
     throw new Error('timed out after ' + plan.timeout + ' ms waiting for ' + label)
   }
   const settle = async () => {
-    await until('network idle, a quiet DOM, finished animations and an idle main thread', async () => inflight.size === 0 && performance.now() - lastActivity > plan.quiet && await evaluate('new Promise((resolve) => requestIdleCallback(() => resolve(performance.now() - (window.__captureLastBusy ?? 0) > ' + plan.quiet + ' && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity)), { timeout: 1000 }))'))
+    await until('network idle, a quiet DOM, finished animations and an idle main thread', async () => inflight.size === 0 && performance.now() - lastActivity > plan.quiet && await evaluate('new Promise((resolve) => setTimeout(() => resolve(performance.now() - (window.__captureLastBusy ?? 0) > ' + plan.quiet + ' && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity)), 0))'))
     await until('fonts', () => evaluate('document.fonts ? document.fonts.ready.then(() => true) : true'))
     await sleep(plan.settle)
   }
@@ -350,37 +361,44 @@ export const capture = async (plan, log = console.log) => {
   const files = []
   let failed = 0
   try {
+    const jobs = []
     for (const screen of plan.screens) {
       if (screen.gap) { log('skip ' + screen.name + ': scoped gap (' + screen.gap + ')'); continue }
       if (plan.phase === 'before' && String(screen.before ?? '').startsWith('n/a')) { log('skip before: ' + screen.name + ' (' + screen.before + ')'); continue }
-      for (const vp of plan.viewports) {
-        if (screen.gaps?.[vp.name]) continue
-        const entry = { screen: screen.name, viewport: vp.name, source: 'capture-ui', console: [], pageErrors: [], failedRequests: [], blocked: [] }
-        const shot = (n) => path.join(plan.task, screen.name + '__' + vp.name + '__' + plan.phase + (n ? '__step' + String(n).padStart(2, '0') : '') + '.png')
-        const page = await openPage(browser, plan, vp, entry)
-        let n = 0
-        try {
-          await page.goto(screen.path ?? '/')
-          for (const s of screen.steps ?? []) {
-            n += 1
-            await page.step(s)
-            if (!('expectText' in s || 'expectUrl' in s)) { await page.shoot(shot(n), { restore: true }); files.push(shot(n)) }
-          }
-          const extra = await page.overflow()
-          // An overflowing mobile page zooms out as it grows, so capture only the viewport.
-          await page.shoot(shot(), { restore: false, grow: extra === 0 || Boolean(screen.allowOverflow) })
-          files.push(shot())
-          if (extra > 0 && !screen.allowOverflow) throw new Error('page is ' + extra + 'px wider than the ' + vp.width + 'px viewport (horizontal overflow)')
-          log('ok   ' + shot())
-        } catch (e) {
-          failed += 1
-          entry.captureError = (n ? 'step ' + n + ': ' : '') + String(e.message ?? e)
-          log('FAIL ' + screen.name + '/' + vp.name + ': ' + entry.captureError)
-        }
-        await page.close()
-        entries.push(entry)
-      }
+      for (const vp of plan.viewports) if (!screen.gaps?.[vp.name]) jobs.push({ screen, vp })
     }
+    const view = async ({ screen, vp }) => {
+      const entry = { screen: screen.name, viewport: vp.name, source: 'capture-ui', console: [], pageErrors: [], failedRequests: [], blocked: [] }
+      const shot = (n) => path.join(plan.task, screen.name + '__' + vp.name + '__' + plan.phase + (n ? '__step' + String(n).padStart(2, '0') : '') + '.png')
+      const page = await openPage(browser, plan, vp, entry)
+      let n = 0
+      try {
+        await page.goto(screen.path ?? '/')
+        for (const s of screen.steps ?? []) {
+          n += 1
+          await page.step(s)
+          if (!('expectText' in s || 'expectUrl' in s)) { await page.shoot(shot(n), { restore: true }); files.push(shot(n)) }
+        }
+        const extra = await page.overflow()
+        // An overflowing mobile page zooms out as it grows, so capture only the viewport.
+        await page.shoot(shot(), { restore: false, grow: extra === 0 || Boolean(screen.allowOverflow) })
+        files.push(shot())
+        if (extra > 0 && !screen.allowOverflow) throw new Error('page is ' + extra + 'px wider than the ' + vp.width + 'px viewport (horizontal overflow)')
+        log('ok   ' + shot())
+      } catch (e) {
+        failed += 1
+        entry.captureError = (n ? 'step ' + n + ': ' : '') + String(e.message ?? e)
+        log('FAIL ' + screen.name + '/' + vp.name + ': ' + entry.captureError)
+      }
+      await page.close()
+      return entry
+    }
+    // Views are independent tabs, so a small pool overlaps their network and settle waits.
+    const results = new Array(jobs.length)
+    let next = 0
+    const worker = async () => { while (next < jobs.length) { const i = next++; results[i] = await view(jobs[i]) } }
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(plan.concurrency, jobs.length)) }, worker))
+    entries.push(...results)
   } finally {
     await browser.close()
   }
