@@ -1,9 +1,10 @@
 import { assert, it } from '@effect/vitest'
+import { afterAll } from 'vitest'
 import { Effect, Either } from 'effect'
 import { DatabaseSync } from 'node:sqlite'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { link, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +16,10 @@ import { SP2KP_COMMODITIES } from '../src/data/sp2kp-catalog.ts'
 import { Sp2kpError, fetchRange, observationsFromEnvelope, planImport, requestHistory, validateRange } from './sp2kp-hnt.mjs'
 
 const TERIGU = SP2KP_COMMODITIES[0]
+/** Every spawned CLI shares one per-run compile cache, so later spawns skip recompiling the CLI and its imports. */
+const compileCache = mkdtempSync(join(tmpdir(), 'sp2kp-cli-cache-'))
+afterAll(() => rmSync(compileCache, { recursive: true, force: true }))
+const cliEnv = { ...process.env, NODE_COMPILE_CACHE: compileCache }
 const FETCHED_AT = '2026-12-15T10:00:00.000Z'
 /** The trusted clock a stored envelope is replayed against: 19:00 in Jakarta on the fetch day. */
 const NOW = '2026-12-15T12:00:00.000Z'
@@ -309,7 +314,7 @@ it.effect('the CLI refuses a malformed raw file without writing SQL, and plans a
   const raw = join(directory, 'hnt-26-2026-12-01_2026-12-15.json')
   const out = join(directory, 'import.sql')
   const cli = fileURLToPath(new URL('./sp2kp-cli.mjs', import.meta.url))
-  const run = (args) => Effect.tryPromise({ try: () => promisify(execFile)(process.execPath, [cli, ...args], { cwd: directory }), catch: (error) => error }).pipe(Effect.either)
+  const run = (args) => Effect.tryPromise({ try: () => promisify(execFile)(process.execPath, [cli, ...args], { cwd: directory, env: cliEnv }), catch: (error) => error }).pipe(Effect.either)
   yield* Effect.promise(() => writeFile(raw, JSON.stringify(envelope({ response: data([{ tanggal_data: '2026-12-14', harga: 0 }]) }))))
   const refused = yield* run(['plan', '--raw', raw, '--existing-db', baseline, '--out', out])
   assert.ok(Either.isLeft(refused) && refused.left.code === 1)
@@ -352,7 +357,7 @@ const pathFixture = Effect.gen(function* () {
   yield* Effect.promise(() => symlink(join('target', 'sub'), join(directory, 'link')))
   yield* Effect.promise(() => symlink('future', join(directory, 'dangling')))
   const cli = fileURLToPath(new URL('./sp2kp-cli.mjs', import.meta.url))
-  const run = (args) => Effect.tryPromise({ try: () => promisify(execFile)(process.execPath, [cli, ...args], { cwd: directory }), catch: (error) => error }).pipe(Effect.either)
+  const run = (args) => Effect.tryPromise({ try: () => promisify(execFile)(process.execPath, [cli, ...args], { cwd: directory, env: cliEnv }), catch: (error) => error }).pipe(Effect.either)
   const digest = (path) => Effect.sync(() => createHash('sha256').update(readFileSync(path)).digest('hex'))
   const files = { baseline, raw, hard: join(directory, 'hard.sqlite'), previous }
   const before = {}
