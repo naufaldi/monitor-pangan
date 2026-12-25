@@ -1,4 +1,5 @@
 import { DateTime, Effect, Schema } from 'effect'
+import { types } from 'node:util'
 import { COMMODITY_ROWS, REGION_ROWS } from '../src/data/pihps-catalog.ts'
 import { isTradingDay } from '../src/lib/civil-date.ts'
 import { ArchiveError, DateSchema, RawSchema, SourceCheckTimestampSchema, summarizeRaw } from './pihps-scrape.mjs'
@@ -20,7 +21,7 @@ export const ExistingCoverageSchema = Schema.Array(Schema.Struct({ date: DateSch
 const existingFields = { date: DateSchema, commodity_id: Schema.String, region_code: Schema.String,
   level: Schema.String, price: Schema.NullOr(Schema.Number), source_id: Schema.String }
 const ExistingSchema = Schema.Array(Schema.Struct({ ...existingFields, raw_ref: Schema.optional(RawRef) }))
-/** Copies rows whose own fields each pass their field schema, memoized per primitive value; any other row gets the full decode and its exact error. */
+/** Copies plain data rows (no proxy or accessor) whose own fields each pass their field schema, memoized per primitive value; any other input gets the full decode and its exact error. */
 const rowDecoder = (fields, schema) => {
   const decode = Schema.decodeUnknownSync(schema)
   const checks = Object.entries({ ...fields, raw_ref: Schema.UndefinedOr(RawRef) }).map(([name, field]) => {
@@ -32,14 +33,20 @@ const rowDecoder = (fields, schema) => {
       return ok
     }]
   })
-  const required = Object.keys(fields)
+  const data = (target, key) => {
+    const property = Object.getOwnPropertyDescriptor(target, key)
+    return property === undefined ? undefined : 'value' in property ? property : null
+  }
   return (rows) => {
-    if (!Array.isArray(rows)) return decode(rows)
+    if (!Array.isArray(rows) || types.isProxy(rows)) return decode(rows)
     const out = new Array(rows.length)
     for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]
-      if (row === null || typeof row !== 'object' || Array.isArray(row) || !required.every((name) => Object.hasOwn(row, name))) return decode(rows)
-      const copy = { date: row.date, commodity_id: row.commodity_id, region_code: row.region_code, level: row.level, price: row.price, source_id: row.source_id, raw_ref: Object.hasOwn(row, 'raw_ref') ? row.raw_ref : undefined }
+      const row = data(rows, i)?.value
+      if (row === null || typeof row !== 'object' || Array.isArray(row) || types.isProxy(row)) return decode(rows)
+      const date = data(row, 'date'), commodity_id = data(row, 'commodity_id'), region_code = data(row, 'region_code'), level = data(row, 'level'),
+        price = data(row, 'price'), source_id = data(row, 'source_id'), raw_ref = data(row, 'raw_ref')
+      if (!date || !commodity_id || !region_code || !level || !price || !source_id || raw_ref === null) return decode(rows)
+      const copy = { date: date.value, commodity_id: commodity_id.value, region_code: region_code.value, level: level.value, price: price.value, source_id: source_id.value, raw_ref: raw_ref?.value }
       for (const [name, check] of checks) if (!check(copy[name])) return decode(rows)
       out[i] = copy
     }

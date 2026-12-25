@@ -57,6 +57,9 @@ it.effect('planning rejects an invalid observation or baseline row anywhere in a
   for (const [invalid, field] of [[{ ...row, date: '2018-13-01' }, 'date'], [{ ...row, price: '13200' }, 'price'], [missingSource, 'source_id']]) {
     assert.throws(() => planImport({ from: row.date, to: row.date, observations: valid, existing: [...valid, invalid] }), new RegExp(`\\["${field}"\\]`))
   }
+  const changingPrice = () => { let reads = 0; return { ...row, region_code: '34', get price() { return ++reads === 1 ? 'invalid' : 13200 } } }
+  assert.throws(() => planImport({ from: row.date, to: row.date, observations: [...valid, changingPrice()], existing: [] }), /\["price"\]/)
+  assert.throws(() => planImport({ from: row.date, to: row.date, observations: valid, existing: [changingPrice()] }), /\["price"\]/)
   assert.strictEqual(planImport({ from: row.date, to: row.date, observations: valid, existing: [] }).report.inserts, 3)
 }))
 it.effect('derived recovery ignores national columns and keeps provincial observations exactly', () => Effect.gen(function* () {
