@@ -54,7 +54,7 @@ it.scopedLive('captures the same page states at 1280 and 390 with steps and cons
   const result = yield* run(task, {
     baseUrl,
     screens: [{ name: 'harga-terbuka', path: '/', steps: [{ click: '#open' }, { expectText: 'Panel terbuka' }, { fill: '#q', value: 'beras' }, { expectText: 'Cari: beras' }] }],
-  })
+  }, ['--quiet', '100'])
   assert.strictEqual(result.code, 0, result.output)
   assert.deepStrictEqual(pngSize(path.join(task, 'harga-terbuka__desktop__after.png')).width, 1280)
   assert.deepStrictEqual(pngSize(path.join(task, 'harga-terbuka__mobile__after.png')).width, 390)
@@ -78,7 +78,7 @@ it.scopedLive('reports a missing page, horizontal overflow and an unmet check pe
       { name: 'lebar', path: '/wide' },
       { name: 'teks', path: '/', steps: [{ expectText: 'tidak pernah muncul' }] },
     ],
-  }, ['--timeout', '1500'])
+  }, ['--timeout', '1500', '--quiet', '100'])
   assert.strictEqual(result.code, 1, result.output)
   const errors = Object.fromEntries(log(task).entries.map((e) => [e.screen, e.captureError]))
   assert.match(errors.hilang, /returned HTTP 404/)

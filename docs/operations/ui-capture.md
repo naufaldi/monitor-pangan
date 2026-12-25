@@ -50,8 +50,8 @@ It reads the same `screens.json` that the faldi-verify screenshot gate uses and 
 
 After each navigation or step, it waits until all of these hold:
 
-- No requests are in flight and none started in the last 500 ms.
-- The DOM has not changed and no long task has run in the last 500 ms, checked in an idle callback.
+- No requests are in flight and none started in the quiet window (`--quiet <ms>`, default 500).
+- The DOM has not changed and no long task has run in the quiet window, checked in an idle callback.
 - Fonts have loaded.
 - CSS animations and transitions have finished; infinite ones, such as spinners, are ignored.
 - An optional extra settle time (`--settle <ms>`, default 0) has passed.

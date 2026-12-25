@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const USAGE = 'node scripts/capture-ui.mjs --task <dir> [--phase before|after] [--config <screens.json>] [--base-url <url>] [--only a,b] [--block-external] [--read-only] [--allow-remote] [--timeout <ms>] [--settle <ms>]'
+const USAGE = 'node scripts/capture-ui.mjs --task <dir> [--phase before|after] [--config <screens.json>] [--base-url <url>] [--only a,b] [--block-external] [--read-only] [--allow-remote] [--timeout <ms>] [--quiet <ms>] [--settle <ms>]'
 const DEFAULT_VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
   mobile: { width: 390, height: 844, isMobile: true, hasTouch: true },
@@ -100,6 +100,7 @@ export const loadPlan = (args) => {
     readOnly: Boolean(args['read-only'] ?? config.readOnly),
     timeout: Number(args.timeout ?? config.timeout ?? 30000),
     settle: Number(args.settle ?? config.settle ?? 0),
+    quiet: Number(args.quiet ?? config.quiet ?? 500),
   }
 }
 
@@ -133,6 +134,7 @@ const preflight = (baseUrl) => new Promise((resolve, reject) => {
 })
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const grace = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref())
 
 const launch = async (binary) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-ui-'))
@@ -171,8 +173,8 @@ const launch = async (binary) => {
   })
   const close = async () => {
     const exited = child.exitCode === null ? new Promise((resolve) => child.once('exit', resolve)) : Promise.resolve()
-    await Promise.race([send('Browser.close').catch(() => {}), sleep(2000)])
-    await Promise.race([exited, sleep(3000)])
+    await Promise.race([send('Browser.close').catch(() => {}), grace(2000)])
+    await Promise.race([exited, grace(3000)])
     ws.close()
     child.kill()
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
@@ -260,7 +262,7 @@ const openPage = async (browser, plan, vp, entry) => {
     throw new Error('timed out after ' + plan.timeout + ' ms waiting for ' + label)
   }
   const settle = async () => {
-    await until('network idle, a quiet DOM, finished animations and an idle main thread', async () => inflight.size === 0 && performance.now() - lastActivity > 500 && await evaluate('new Promise((resolve) => requestIdleCallback(() => resolve(performance.now() - (window.__captureLastBusy ?? 0) > 500 && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity)), { timeout: 1000 }))'))
+    await until('network idle, a quiet DOM, finished animations and an idle main thread', async () => inflight.size === 0 && performance.now() - lastActivity > plan.quiet && await evaluate('new Promise((resolve) => requestIdleCallback(() => resolve(performance.now() - (window.__captureLastBusy ?? 0) > ' + plan.quiet + ' && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity)), { timeout: 1000 }))'))
     await until('fonts', () => evaluate('document.fonts ? document.fonts.ready.then(() => true) : true'))
     await sleep(plan.settle)
   }
