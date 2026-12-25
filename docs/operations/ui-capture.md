@@ -6,7 +6,7 @@ It reads the same `screens.json` that the faldi-verify screenshot gate uses and 
 
 ## Run it
 
-1. Start the app, for example `pnpm dev --port 3001`. Run `pnpm dev:worker` too when the screens need `/api` data. Without it, the API calls return 502 and the log records them.
+1. Start the app. `node scripts/local-stack.mjs start` starts local D1, the Worker and Vite on port 3001, so `/api` data is available. Plain `pnpm dev --port 3001` also works, but the `/api` calls then return 502 and the log records them.
 2. Put a `screens.json` in a task folder outside the repository, or in an ignored folder such as `.faldi/<task>`:
 
    ```json
