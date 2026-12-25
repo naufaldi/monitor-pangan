@@ -26,5 +26,5 @@ jobs:
       - run: pnpm history:pihps:validate
       - run: pnpm history:pihps:rebuild
       - run: git diff --exit-code -- data/history/pihps
-      - run: pnpm test --maxWorkers=1
+      - run: pnpm test
       - run: pnpm build
