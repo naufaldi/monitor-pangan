@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit",
     "admin:credential": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/admin-credential.mjs",
     "test": "vitest run",
+    "test:fast": "vitest run --exclude 'scripts/**'",
+    "test:scripts": "vitest run --dir scripts",
     "scrape": "node scripts/scrape-panelharga.mjs",
     "scrape:pihps": "node scripts/scrape-pihps.mjs",
     "scrape:pihps:range": "node scripts/scrape-pihps.mjs",
