@@ -85,6 +85,7 @@ it.scopedLive('reports a missing page, horizontal overflow and an unmet check pe
   assert.match(errors.lebar, /1610px wider than the 390px viewport/)
   assert.match(errors.teks, /^step 1: timed out after 1500 ms waiting for text "tidak pernah muncul"/)
   assert.ok(!fs.existsSync(path.join(task, 'hilang__mobile__after.png')))
+  assert.deepStrictEqual(pngSize(path.join(task, 'lebar__mobile__after.png')), { width: 390, height: 844 })
 }), 60_000)
 
 it.scopedLive('fails before launching a browser when the app is not running', () => Effect.gen(function* () {

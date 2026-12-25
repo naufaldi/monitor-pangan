@@ -14,6 +14,7 @@ const DEFAULT_VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
   mobile: { width: 390, height: 844, isMobile: true, hasTouch: true },
 }
+const MAX_HEIGHT = 16000
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 const KEYS = {
@@ -312,13 +313,13 @@ const openPage = async (browser, plan, vp, entry) => {
     await settle()
   }
   const metrics = (height) => send('Emulation.setDeviceMetricsOverride', { width: vp.width, height, deviceScaleFactor: vp.deviceScaleFactor ?? 1, mobile: Boolean(vp.isMobile) })
-  const contentHeight = async () => Math.max(vp.height, Math.ceil((await send('Page.getLayoutMetrics')).cssContentSize.height))
-  const shoot = async (file, { restore }) => {
-    let height = await contentHeight()
+  const contentHeight = async () => Math.min(MAX_HEIGHT, Math.max(vp.height, Math.ceil((await send('Page.getLayoutMetrics')).cssContentSize.height || 0)))
+  const shoot = async (file, { restore, grow = true }) => {
+    let height = grow ? await contentHeight() : vp.height
     let grown = vp.height
     // Grow the viewport to the full page and let resize-driven renders finish before capturing.
-    while (height > grown) {
-      grown = height
+    for (let i = 0; i < 3 && height > grown; i++) {
+      grown = Math.min(height, MAX_HEIGHT)
       await metrics(grown)
       await settle()
       height = await contentHeight()
@@ -363,9 +364,10 @@ export const capture = async (plan, log = console.log) => {
             await page.step(s)
             if (!('expectText' in s || 'expectUrl' in s)) { await page.shoot(shot(n), { restore: true }); files.push(shot(n)) }
           }
-          await page.shoot(shot(), { restore: false })
-          files.push(shot())
           const extra = await page.overflow()
+          // An overflowing mobile page zooms out as it grows, so capture only the viewport.
+          await page.shoot(shot(), { restore: false, grow: extra === 0 || Boolean(screen.allowOverflow) })
+          files.push(shot())
           if (extra > 0 && !screen.allowOverflow) throw new Error('page is ' + extra + 'px wider than the ' + vp.width + 'px viewport (horizontal overflow)')
           log('ok   ' + shot())
         } catch (e) {
