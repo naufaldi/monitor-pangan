@@ -82,6 +82,24 @@ pnpm dev:worker                  # terminal 1: API, D1, R2, dan aset hasil build
 pnpm dev                         # terminal 2: UI dengan hot reload dan proxy API
 ```
 
+Atau jalankan semuanya dengan satu perintah. Skrip ini hanya memakai D1 lokal:
+
+```sh
+node scripts/local-stack.mjs start   # D1 lokal, build bila dist/client belum ada, Worker, Vite; selesai saat siap
+node scripts/local-stack.mjs status
+node scripts/local-stack.mjs stop    # hanya menghentikan proses yang dimulai skrip ini
+```
+
+`start` menunggu sampai `/api/laporan` menjawab JSON dari Worker dan lewat proxy
+Vite. Database baru mendapat schema dan seed. Database yang sudah ada hanya
+menerima schema idempoten, tanpa seed dan tanpa penghapusan data. Jika stack
+sudah berjalan, `start` hanya melaporkan URL. Jika port 8787 atau port Vite
+dipakai proses lain, `start` berhenti tanpa menjalankan atau menghentikan
+apa pun. Opsi: `--state-dir DIR` untuk data D1 terpisah (bawaan
+`.wrangler/state`, sama dengan `pnpm db:setup`), `--vite-port`, `--build`, dan
+`--timeout`. Log ada di `<state-dir>/local-stack/`. Skrip ini untuk Linux dan
+macOS; di Windows gunakan langkah di atas.
+
 Gunakan URL Vite untuk mengembangkan UI. `http://127.0.0.1:8787` menyajikan UI
 hasil build. Keduanya membaca API dan penyimpanan Worker lokal yang sama.
 Setelah mengubah konfigurasi Vite, mulai ulang proses Vite yang sudah berjalan.
