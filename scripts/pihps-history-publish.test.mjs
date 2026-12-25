@@ -1,12 +1,49 @@
 import { assert, it } from '@effect/vitest'
+import { vi } from 'vitest'
 import { Effect } from 'effect'
-import { cp, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, lstat, mkdtemp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { sqliteFixture } from '../src/worker/sqlite-test.ts'
 import { CAPTURE_ARCHIVE_DAY_SQL } from '../src/worker/archive-outbox.ts'
 import { sqliteQuery } from './pihps-history-sync.mjs'
 import { command, publishArchiveUpdate } from './pihps-history-publish.mjs'
+
+// Archive validation is a pure function of its input; reuse results for byte-identical input, frozen so sharing cannot leak mutations.
+const freeze = (value) => {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) Object.values(Object.freeze(value)).forEach(freeze)
+  return value
+}
+vi.mock('./pihps-history.mjs', (original) => original().then((history) => {
+  const decoded = new Map()
+  const decodeYear = (input, options) => {
+    const key = options === undefined ? JSON.stringify(input) : undefined
+    return key !== undefined && decoded.has(key) ? Effect.succeed(decoded.get(key))
+      : history.decodeYear(input, options).pipe(Effect.tap((doc) => Effect.sync(() => { if (key !== undefined) decoded.set(key, freeze(doc)) })))
+  }
+  return { ...history, decodeYear }
+}))
+vi.mock('./pihps-history-files.mjs', (original) => original().then((files) => {
+  const validated = new Map()
+  const snapshot = async (directory) => {
+    const entries = []
+    const walk = async (relative) => {
+      for (const name of (await readdir(join(directory, relative))).sort()) {
+        const path = join(relative, name), stat = await lstat(join(directory, path))
+        if (stat.isDirectory()) { entries.push(`d ${path}`); await walk(path) }
+        else if (stat.isFile()) entries.push(`f ${path} ${createHash('sha256').update(await readFile(join(directory, path))).digest('hex')}`)
+        else return Promise.reject(new Error('unsupported entry'))
+      }
+    }
+    await walk('')
+    return entries.join('\n')
+  }
+  const readHistory = (directory = 'data/history/pihps') => Effect.promise(() => snapshot(directory).catch(() => null)).pipe(Effect.flatMap((key) =>
+    key !== null && validated.has(key) ? Effect.succeed(validated.get(key))
+      : files.readHistory(directory).pipe(Effect.tap((history) => Effect.sync(() => { if (key !== null) validated.set(key, freeze(history)) })))))
+  return { ...files, readHistory }
+}))
 
 it.live('a real Git remote gets one focused update and unchanged replay creates no second commit', () => Effect.acquireUseRelease(
   Effect.promise(() => mkdtemp(join(tmpdir(), 'pihps-publisher-'))),
