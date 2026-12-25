@@ -5,9 +5,11 @@ import { ArchiveError, DateSchema, RawSchema, SourceCheckTimestampSchema, summar
 
 const Price = Schema.Number.pipe(Schema.finite(), Schema.int(), Schema.positive())
 const JAKARTA = DateTime.zoneUnsafeMakeNamed('Asia/Jakarta')
-export const ObservationSchema = Schema.Struct({ date: DateSchema, commodity_id: Schema.Literal(...COMMODITY_ROWS.map(([id]) => id)),
+const RawRef = Schema.NullOr(Schema.String)
+const observationFields = { date: DateSchema, commodity_id: Schema.Literal(...COMMODITY_ROWS.map(([id]) => id)),
   region_code: Schema.Literal(...REGION_ROWS.map(([code]) => code)), level: Schema.Literal('eceran'), price: Price,
-  source_id: Schema.Literal('pihps'), raw_ref: Schema.optional(Schema.NullOr(Schema.String)) })
+  source_id: Schema.Literal('pihps') }
+export const ObservationSchema = Schema.Struct({ ...observationFields, raw_ref: Schema.optional(RawRef) })
 export const RecoveryManifestSchema = Schema.Struct({
   sourceCommit: Schema.Literal('ef85f27904b044bd343a56dcdd77a46d28eb1205'), kind: Schema.Literal('derived-year-series'),
   repairRange: Schema.Struct({ from: DateSchema, to: DateSchema }),
@@ -15,8 +17,37 @@ export const RecoveryManifestSchema = Schema.Struct({
 })
 export const ProvenanceSchema = Schema.Struct({ sourceCommit: Schema.Literal('ef85f27904b044bd343a56dcdd77a46d28eb1205'), kind: Schema.Literal('derived-year-series') })
 export const ExistingCoverageSchema = Schema.Array(Schema.Struct({ date: DateSchema, source_id: Schema.String, status: Schema.Literal('live', 'empty', 'pending', 'error'), checked_at: Schema.String }))
-const ExistingSchema = Schema.Array(Schema.Struct({ date: DateSchema, commodity_id: Schema.String, region_code: Schema.String,
-  level: Schema.String, price: Schema.NullOr(Schema.Number), source_id: Schema.String, raw_ref: Schema.optional(Schema.NullOr(Schema.String)) }))
+const existingFields = { date: DateSchema, commodity_id: Schema.String, region_code: Schema.String,
+  level: Schema.String, price: Schema.NullOr(Schema.Number), source_id: Schema.String }
+const ExistingSchema = Schema.Array(Schema.Struct({ ...existingFields, raw_ref: Schema.optional(RawRef) }))
+/** Copies rows whose own fields each pass their field schema, memoized per primitive value; any other row gets the full decode and its exact error. */
+const rowDecoder = (fields, schema) => {
+  const decode = Schema.decodeUnknownSync(schema)
+  const checks = Object.entries({ ...fields, raw_ref: Schema.UndefinedOr(RawRef) }).map(([name, field]) => {
+    const is = Schema.is(field), memo = new Map()
+    return [name, (value) => {
+      if (value !== null && typeof value === 'object') return is(value)
+      let ok = memo.get(value)
+      if (ok === undefined) memo.set(value, ok = is(value))
+      return ok
+    }]
+  })
+  const required = Object.keys(fields)
+  return (rows) => {
+    if (!Array.isArray(rows)) return decode(rows)
+    const out = new Array(rows.length)
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]
+      if (row === null || typeof row !== 'object' || Array.isArray(row) || !required.every((name) => Object.hasOwn(row, name))) return decode(rows)
+      const copy = { date: row.date, commodity_id: row.commodity_id, region_code: row.region_code, level: row.level, price: row.price, source_id: row.source_id, raw_ref: Object.hasOwn(row, 'raw_ref') ? row.raw_ref : undefined }
+      for (const [name, check] of checks) if (!check(copy[name])) return decode(rows)
+      out[i] = copy
+    }
+    return out
+  }
+}
+const decodeObservations = rowDecoder(observationFields, Schema.Array(ObservationSchema))
+const decodeExisting = rowDecoder(existingFields, ExistingSchema)
 const DerivedSchema = Schema.Struct({ year: Schema.String, dates: Schema.Array(DateSchema),
   values: Schema.Record({ key: Schema.String, value: Schema.Record({ key: Schema.String, value: Schema.Array(Schema.NullOr(Price)) }) }) }).pipe(Schema.filter((doc) =>
   doc.dates.length > 0 && doc.dates.every((d, i) => d.startsWith(`${doc.year}-`) && isTradingDay(d) && (i === 0 || d > doc.dates[i - 1])) &&
@@ -49,14 +80,15 @@ export const validateRange = (from, to) => {
 /** No deletes or replacement updates: existing official observations win. Runtime conflict branch aborts a whole statement. */
 export const planImport = ({ from, to, observations, existing, coverage = [], existingCoverage = [] }) => {
   validateRange(from, to)
-  const rows = Schema.decodeUnknownSync(Schema.Array(ObservationSchema))(observations).filter((r) => r.date >= from && r.date <= to)
-  const baseline = Schema.decodeUnknownSync(ExistingSchema)(existing)
+  const rows = decodeObservations(observations).filter((r) => r.date >= from && r.date <= to)
+  const baseline = decodeExisting(existing)
   const before = new Map(baseline.map((r) => [key(r), r]))
   const unique = new Map()
   for (const row of rows) {
-    const previous = unique.get(key(row))
-    if (previous && previous.price !== row.price) throw new ArchiveError({ message: `input conflict ${key(row)}` })
-    unique.set(key(row), row)
+    const id = key(row)
+    const previous = unique.get(id)
+    if (previous && previous.price !== row.price) throw new ArchiveError({ message: `input conflict ${id}` })
+    unique.set(id, row)
   }
   const report = { from, to, inputObservations: unique.size, inserts: 0, updates: 0, unchanged: 0, existingPreserved: baseline.length, differingOfficial: [], coverageChanges: 0, unresolvedErrors: [] }
   const sql = ['-- Bounded observation repair. Existing official values and newer dates are preserved.',
@@ -68,15 +100,16 @@ export const planImport = ({ from, to, observations, existing, coverage = [], ex
   let values = []
   let bytes = Buffer.byteLength(prefix + suffix)
   const flush = () => { if (values.length) sql.push(prefix + values.join(',\n') + suffix); values = []; bytes = Buffer.byteLength(prefix + suffix) }
-  for (const row of unique.values()) {
-    const old = before.get(key(row))
-    if (old && old.source_id !== 'pihps') throw new ArchiveError({ message: `non-PIHPS primary key conflict ${key(row)} (${old.source_id})` })
+  for (const [id, row] of unique) {
+    const old = before.get(id)
+    if (old && old.source_id !== 'pihps') throw new ArchiveError({ message: `non-PIHPS primary key conflict ${id} (${old.source_id})` })
     if (!old) report.inserts++
     else if (old.price === row.price) report.unchanged++
-    else report.differingOfficial.push({ key: key(row), existing: old.price, proposed: row.price })
+    else report.differingOfficial.push({ key: id, existing: old.price, proposed: row.price })
     const value = `(${[row.date, row.commodity_id, row.region_code, row.level].map(quote).join(',')},${row.price},'pihps',${quote(row.raw_ref)})`
-    if (bytes + Buffer.byteLength(value) + 2 > 90000) flush()
-    values.push(value); bytes += Buffer.byteLength(value) + 2
+    const size = Buffer.byteLength(value) + 2
+    if (bytes + size > 90000) flush()
+    values.push(value); bytes += size
   }
   flush()
   const markers = new Map(Schema.decodeUnknownSync(ExistingCoverageSchema)(existingCoverage).filter((r) => r.source_id === 'pihps').map((r) => [r.date, r]))

@@ -45,6 +45,20 @@ it.effect('snapshot importer rejects unofficial cells and requires valid explici
   assert.throws(() => planImport({ observations: [row], existing: [] }), /range/i)
   assert.throws(() => planImport({ from: '2025-02-30', to: '2025-03-01', observations: [], existing: [] }), /range/i)
 }))
+it.effect('planning rejects an invalid observation or baseline row anywhere in a valid batch', () => Effect.sync(() => {
+  const valid = ['31', '32', '33'].map((region_code) => ({ ...row, region_code }))
+  const { level: _, ...missingLevel } = row
+  const { source_id: __, ...missingSource } = row
+  for (const [invalid, field] of [[{ ...row, date: '2018-02-30' }, 'date'], [{ ...row, commodity_id: 'unknown' }, 'commodity_id'],
+    [{ ...row, region_code: '99' }, 'region_code'], [{ ...row, price: 13200.5 }, 'price'], [{ ...row, price: 0 }, 'price'],
+    [{ ...row, source_id: 'other' }, 'source_id'], [{ ...row, raw_ref: 5 }, 'raw_ref'], [missingLevel, 'level']]) {
+    assert.throws(() => planImport({ from: row.date, to: row.date, observations: [...valid, invalid, ...valid], existing: [] }), new RegExp(`\\["${field}"\\]`))
+  }
+  for (const [invalid, field] of [[{ ...row, date: '2018-13-01' }, 'date'], [{ ...row, price: '13200' }, 'price'], [missingSource, 'source_id']]) {
+    assert.throws(() => planImport({ from: row.date, to: row.date, observations: valid, existing: [...valid, invalid] }), new RegExp(`\\["${field}"\\]`))
+  }
+  assert.strictEqual(planImport({ from: row.date, to: row.date, observations: valid, existing: [] }).report.inserts, 3)
+}))
 it.effect('derived recovery ignores national columns and keeps provincial observations exactly', () => Effect.gen(function* () {
   const { COMMODITY_ROWS, REGION_ROWS } = yield* Effect.promise(() => import('../src/data/pihps-catalog.ts'))
   const values = Object.fromEntries(COMMODITY_ROWS.map(([id]) => [id, Object.fromEntries([...REGION_ROWS.map(([code]) => [code, [code === '31' ? 13200 : null]]), ['nasional', [11707]]])]))
