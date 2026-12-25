@@ -65,6 +65,13 @@ pnpm dev --port 3001
 
 To run the local D1, Worker and Vite stack together on Linux, use `node scripts/local-stack.mjs start|status|stop`. On Windows, start them manually as described in `README.md`.
 
+On a Capy cloud machine, sleep stops running processes and clears `/tmp`. The checkout, its ignored `.wrangler/state` and `dist/`, and `~/.capy/work` survive.
+
+- Keep reusable, nonsensitive scratch inputs such as `screens.json`, notes and logs under `~/.capy/work`, never under `/tmp`. Never put secrets there.
+- After a wake, run `node scripts/local-stack.mjs status` (about 0.4 s). If it fails, run `start`: it reuses the local D1 and `dist/client` (about 4 s, against about 7.5 s with `--build`).
+- Do not rerun `pnpm install` or pass `--build` after a wake unless the lockfile changed, or the Worker on port 8787 must serve newer UI code. Vite on port 3001 serves the source directly.
+- To watch for a long command, wait on its operation instead of looping `status` or `sleep`.
+
 ## Environment variables
 
 The repo is public: no SOPS file, no `.dev.vars` or values in git. Worker secrets are set with `wrangler secret put`; local values live in the gitignored `.dev.vars`. Details in `docs/operations/admin.md` and `DATA_SOURCES.md`.
