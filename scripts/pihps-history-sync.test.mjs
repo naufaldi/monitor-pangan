@@ -1,6 +1,8 @@
 import { assert, it } from '@effect/vitest'
+import { vi } from 'vitest'
 import { Effect, Layer, TestClock } from 'effect'
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, lstat, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sqliteFixture } from '../src/worker/sqlite-test.ts'
@@ -10,6 +12,45 @@ import { handleScheduled } from '../src/worker/index.ts'
 import { tradingDaysFromThrough } from '../src/lib/civil-date.ts'
 import { syncArchive, sqliteQuery, reconcileRange, cloudflareQuery } from './pihps-history-sync.mjs'
 import { readHistory } from './pihps-history-files.mjs'
+
+// Archive validation is a pure function of the archive bytes: reuse a result only for a byte-identical tree that stayed
+// identical while it was validated, frozen so sharing cannot leak mutations. Changed bytes always validate in full.
+const freeze = (value) => {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) Object.values(Object.freeze(value)).forEach(freeze)
+  return value
+}
+vi.mock('./pihps-history.mjs', (original) => original().then((history) => {
+  const decoded = new Map()
+  const decodeYear = (input, options) => {
+    const key = options === undefined ? JSON.stringify(input) : undefined
+    return key !== undefined && decoded.has(key) ? Effect.succeed(decoded.get(key))
+      : history.decodeYear(input, options).pipe(Effect.tap((doc) => Effect.sync(() => { if (key !== undefined) decoded.set(key, freeze(doc)) })))
+  }
+  return { ...history, decodeYear }
+}))
+vi.mock('./pihps-history-files.mjs', (original) => original().then((files) => {
+  const validated = new Map()
+  const snapshot = (directory) => {
+    const entries = []
+    const walk = (relative) => readdir(join(directory, relative)).then((names) => names.sort().reduce((previous, name) => previous.then(() => {
+      const path = join(relative, name)
+      return lstat(join(directory, path)).then((stat) => {
+        if (stat.isDirectory()) { entries.push(`d ${path}`); return walk(path) }
+        if (!stat.isFile()) return Promise.reject(new Error('unsupported entry'))
+        return readFile(join(directory, path)).then((bytes) => { entries.push(`f ${path} ${createHash('sha256').update(bytes).digest('hex')}`) })
+      })
+    }), Promise.resolve()))
+    return walk('').then(() => entries.join('\n'), () => null)
+  }
+  const readHistory = (directory = 'data/history/pihps') => Effect.gen(function* () {
+    const key = yield* Effect.promise(() => snapshot(directory))
+    if (key !== null && validated.has(key)) return validated.get(key)
+    const history = yield* files.readHistory(directory)
+    if (key !== null && (yield* Effect.promise(() => snapshot(directory))) === key) validated.set(key, freeze(history))
+    return history
+  })
+  return { ...files, readHistory }
+}))
 
 const temp = (use) => Effect.acquireUseRelease(Effect.promise(() => mkdtemp(join(tmpdir(), 'pihps-sync-'))),
   (root) => Effect.promise(() => cp('data/history/pihps', join(root, 'archive'), { recursive: true })).pipe(Effect.andThen(use(root))),
