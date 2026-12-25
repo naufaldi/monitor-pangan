@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest"
+import { vi } from "vitest"
 import { Effect, Either } from "effect"
 import type { DatabaseSync } from "node:sqlite"
 import worker from "./index.ts"
@@ -25,9 +26,11 @@ type FetchOverrides = Record<number, unknown>
 
 const fetchFixture = (overrides: FetchOverrides = {}) => {
   const requests: URL[] = []
+  const requestedAt: number[] = []
   const fetcher = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
     requests.push(url)
+    requestedAt.push(Date.now())
     if (url.origin !== "https://api-sp2kp.kemendag.go.id" || url.pathname !== "/report/api/hnt/history-series") {
       return Promise.reject(new Error(`unexpected fetch ${url}`))
     }
@@ -48,7 +51,7 @@ const fetchFixture = (overrides: FetchOverrides = {}) => {
       data: saved.filter(([date]) => date >= from && date <= to).map(([tanggal_data, harga]) => ({ tanggal_data, harga })),
     }))
   }
-  return { requests, fetcher }
+  return { requests, requestedAt, fetcher }
 }
 
 const withFetch = <A, E, R>(fetcher: typeof fetch, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
@@ -66,13 +69,23 @@ const environment = (db: unknown, enabled?: string) => ({
   ...(enabled === undefined ? {} : { SP2KP_REFRESH_ENABLED: enabled }),
 })
 
+/** The worker sleeps between upstream requests; fake timers advance that gap instead of waiting in real time. */
 const runScheduled = (env: ReturnType<typeof environment>, scheduledTime: number) => Effect.tryPromise({
-  try: () => new Promise<unknown>((resolve, reject) => {
+  try: () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
     let pending: Promise<unknown> | undefined
     worker.scheduled({ cron: SP2KP_CRON, scheduledTime }, env as never, { waitUntil: (promise) => { pending = promise } })
-    if (pending == null) reject(new Error("scheduled did not attach waitUntil work"))
-    else pending.then(resolve, reject)
-  }),
+    if (pending == null) {
+      vi.useRealTimers()
+      return Promise.reject(new Error("scheduled did not attach waitUntil work"))
+    }
+    const work = pending
+    let settled = false
+    const settle = () => { settled = true }
+    work.then(settle, settle)
+    const drive = (): Promise<unknown> => settled ? work : vi.advanceTimersToNextTimerAsync().then(drive)
+    return drive().finally(() => vi.useRealTimers())
+  },
   catch: (cause) => cause,
 })
 
@@ -102,11 +115,12 @@ it.effect("the scheduled SP2KP handler refreshes all five national staples with 
   yield* fixture.coverage("2026-12-14", "live")
   yield* Effect.sync(() => fixture.sqlite.prepare("INSERT INTO job_runs (started_at, source_id, status, rows_upserted, note) VALUES (?, 'pihps', 'complete', 34, 'target=2026-12-14 category=complete')").run("2026-12-14T10:15:00.000Z"))
   const pihpsBefore = yield* pihpsSnapshot(fixture)
-  const { requests, fetcher } = fetchFixture()
+  const { requests, requestedAt, fetcher } = fetchFixture()
   const env = environment(fixture.db, "true")
   yield* withFetch(fetcher as typeof fetch, runScheduled(env, AT_12))
 
   assert.deepStrictEqual(requests.map((url) => url.searchParams.get("variant_id")), VARIANT_ORDER.map(String))
+  assert.deepStrictEqual(requestedAt.slice(1).map((at, index) => at - requestedAt[index]! >= 500), [true, true, true, true])
   for (const url of requests) {
     assert.strictEqual(url.searchParams.get("tanggal_start"), "2026-12-09")
     assert.strictEqual(url.searchParams.get("tanggal_end"), "2026-12-15")
