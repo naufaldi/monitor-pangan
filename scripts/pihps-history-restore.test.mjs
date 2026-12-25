@@ -7,14 +7,14 @@ import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { sha256 } from './pihps-history.mjs'
+import { createHash } from 'node:crypto'
 
 const run = (args) => Effect.tryPromise({ try: () => promisify(execFile)(process.execPath,
   ['scripts/seed-d1.mjs', ...args], { maxBuffer: 1024 * 1024 }), catch: (cause) => cause })
 const withDatabase = (use) => Effect.acquireUseRelease(
   Effect.promise(() => mkdtemp(join(tmpdir(), 'pihps-history-restore-'))),
   (directory) => Effect.acquireUseRelease(
-    Effect.sync(() => { const db = new DatabaseSync(join(directory, 'baseline.sqlite')); db.exec(readFileSync('db/schema.sql', 'utf8')); return db }),
+    Effect.sync(() => { const db = new DatabaseSync(join(directory, 'baseline.sqlite')); db.exec("PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF"); db.exec(readFileSync('db/schema.sql', 'utf8')); return db }),
     (db) => use({ db, directory, baseline: join(directory, 'baseline.sqlite'), output: join(directory, 'history.sql') }),
     (db) => Effect.sync(() => db.close())),
   (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
@@ -41,7 +41,13 @@ it.effect('restores all history and both 38-province fixtures, preserves metadat
     const national = db.prepare("SELECT AVG(price) AS mean FROM prices_daily WHERE date=? AND commodity_id='beras' AND source_id='pihps'").get(date).mean
     assert.strictEqual(Math.round(national / 50) * 50, fixture.expected.nationalAvg)
   }
-  const checksum = () => sha256(JSON.stringify(db.prepare('SELECT * FROM prices_daily ORDER BY date,commodity_id,region_code,level').all()))
+  const checksum = () => {
+    const rows = db.prepare('SELECT * FROM prices_daily ORDER BY date,commodity_id,region_code,level')
+    rows.setReturnArrays(true)
+    const hash = createHash('sha256')
+    for (const row of rows.iterate()) hash.update(JSON.stringify(row))
+    return hash.digest('hex')
+  }
   const before = checksum()
   yield* run(args(baseline, output))
   const repeat = JSON.parse(yield* Effect.promise(() => readFile(`${output}.report.json`, 'utf8')))
