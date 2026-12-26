@@ -12,10 +12,7 @@ import { fetchAdminSession, postDecisionResult, signOut } from "#/data/laporan-c
 export const Route = createFileRoute("/admin")({
   ssr: false,
   head: () => ({
-    meta: [
-      { title: "Tinjauan laporan" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
+    meta: [{ title: "Tinjauan laporan" }, { name: "robots", content: "noindex, nofollow" }],
   }),
   component: AdminPage,
 })
@@ -37,7 +34,8 @@ function AdminPage() {
       fetchAdminSession().pipe(
         Effect.match({
           onFailure: () => live && setSession({ status: "signedOut", notice: "unavailable" }),
-          onSuccess: (active) => live && setSession(active ? { status: "signedIn" } : { status: "signedOut", notice: null }),
+          onSuccess: (active) =>
+            live && setSession(active ? { status: "signedIn" } : { status: "signedOut", notice: null }),
         }),
       ),
     )
@@ -84,7 +82,8 @@ function AdminPage() {
       return (
         <PageShell>
           <PageHeader
-            title="Tinjauan" accent="laporan"
+            title="Tinjauan"
+            accent="laporan"
             description="Laporan Warga dan status pembaruan PIHPS."
             actions={
               <Button
@@ -121,7 +120,11 @@ function AdminPage() {
     case "expiredWithResult":
       return (
         <PageShell>
-          <PageHeader title="Tinjauan" accent="laporan" description="Sesi berakhir. Hasil tindakan terakhir tetap ditampilkan sampai Anda masuk lagi." />
+          <PageHeader
+            title="Tinjauan"
+            accent="laporan"
+            description="Sesi berakhir. Hasil tindakan terakhir tetap ditampilkan sampai Anda masuk lagi."
+          />
           <ExpiredBatchView runner={runner} onSignIn={signIn} />
         </PageShell>
       )

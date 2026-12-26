@@ -2,7 +2,13 @@ import { useLayoutEffect, useRef, type FocusEvent } from "react"
 import { Link, useRouterState, useSearch } from "@tanstack/react-router"
 import { navPillClass } from "@monitor-pangan/ui"
 import { revealScrollLeft } from "#/lib/nav-scroll.ts"
-import { parseCommoditySearch, parseHomeLocationSearch, parseOverviewSearch, parseProvinceSearch, parseTrendSearch } from "#/lib/commodity-search.ts"
+import {
+  parseCommoditySearch,
+  parseHomeLocationSearch,
+  parseOverviewSearch,
+  parseProvinceSearch,
+  parseTrendSearch,
+} from "#/lib/commodity-search.ts"
 
 // A pill marks the route, not its filters: date, province or commodity params never clear it.
 const linkProps = {
@@ -36,8 +42,17 @@ export function Navbar() {
     )
   }, [pathname])
   return (
-    <nav ref={navRef} aria-label="Navigasi utama" className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
-      <Link to="/" search={parseHomeLocationSearch(raw as Record<string, unknown>)} {...linkProps} activeOptions={{ exact: true, includeSearch: false }}>
+    <nav
+      ref={navRef}
+      aria-label="Navigasi utama"
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
+    >
+      <Link
+        to="/"
+        search={parseHomeLocationSearch(raw as Record<string, unknown>)}
+        {...linkProps}
+        activeOptions={{ exact: true, includeSearch: false }}
+      >
         Peta
       </Link>
       <Link to="/belanja-100rb" {...linkProps}>

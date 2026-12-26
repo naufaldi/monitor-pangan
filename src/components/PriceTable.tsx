@@ -1,5 +1,18 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { Comparison, Panel, SearchInput, SegmentedControl, StatusMessage, cn, rowActionClass, selectedDetailRowClass, selectedRowClass, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
+import {
+  Comparison,
+  Panel,
+  SearchInput,
+  SegmentedControl,
+  StatusMessage,
+  cn,
+  rowActionClass,
+  selectedDetailRowClass,
+  selectedRowClass,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@monitor-pangan/ui"
 import { formatDateShort, formatPct, formatPrice } from "#/lib/format.ts"
 import { nationalComparison } from "#/lib/national-comparison.ts"
 import { provinceFill } from "#/lib/province-fill.ts"
@@ -31,7 +44,8 @@ type SortKey = "price-desc" | "price-asc" | "name"
 /** Rows shown are not prices observed: count both, scoped to the current search. */
 export function tableCoverage(visible: readonly TableRow[], total: number): string {
   const priced = visible.filter((row) => row.price != null).length
-  const shown = visible.length === total ? `${total} provinsi ditampilkan` : `${visible.length} dari ${total} provinsi ditampilkan`
+  const shown =
+    visible.length === total ? `${total} provinsi ditampilkan` : `${visible.length} dari ${total} provinsi ditampilkan`
   return `${shown} · ${priced} ada harga`
 }
 
@@ -45,7 +59,11 @@ function revealSelectedRow(scroller: HTMLElement | null) {
   const header = scroller.querySelector("thead")?.getBoundingClientRect().height ?? 0
   const top = row.getBoundingClientRect().top - origin - header
   const bottom = last.getBoundingClientRect().bottom - origin
-  scroller.scrollTop = revealScrollLeft({ scrollLeft: scroller.scrollTop, width: scroller.clientHeight }, { left: top, right: bottom }, 0)
+  scroller.scrollTop = revealScrollLeft(
+    { scrollLeft: scroller.scrollTop, width: scroller.clientHeight },
+    { left: top, right: bottom },
+    0,
+  )
 }
 
 /** Sortable, searchable province price table synced with the map. */
@@ -88,24 +106,22 @@ export function PriceTable({
       title={`Harga ${commodityName} per provinsi`}
       description={
         <span className="tabular-nums">
-          {date == null ? null : `${formatDateShort(date)} · `}{tableCoverage(visible, rows.length)}
+          {date == null ? null : `${formatDateShort(date)} · `}
+          {tableCoverage(visible, rows.length)}
         </span>
       }
       headerExtra={
         <div className="grid w-full gap-2">
-          <SearchInput
-            label="Cari provinsi"
-            value={query}
-            onValueChange={setQuery}
-            placeholder="Cari provinsi…"
-          />
+          <SearchInput label="Cari provinsi" value={query} onValueChange={setQuery} placeholder="Cari provinsi…" />
           <SegmentedControl
             label="Urutkan"
-            options={[
-              { value: "price-asc", label: "Termurah" },
-              { value: "price-desc", label: "Termahal" },
-              { value: "name", label: "Nama A–Z" },
-            ] as const}
+            options={
+              [
+                { value: "price-asc", label: "Termurah" },
+                { value: "price-desc", label: "Termahal" },
+                { value: "name", label: "Nama A–Z" },
+              ] as const
+            }
             value={sort}
             onChange={setSort}
             className="grid w-full grid-cols-3"
@@ -123,7 +139,9 @@ export function PriceTable({
           <thead className="sticky top-0">
             <tr>
               <th className={thClass("start")}>Provinsi</th>
-              <th className={thClass("end")}>Harga<span className="@lg:hidden"> · vs nasional</span></th>
+              <th className={thClass("end")}>
+                Harga<span className="@lg:hidden"> · vs nasional</span>
+              </th>
               <th className={thClass("end", "hidden @lg:table-cell")}>vs nasional</th>
             </tr>
           </thead>
@@ -135,49 +153,52 @@ export function PriceTable({
               const selected = r.regionCode === selectedCode
               return (
                 <Fragment key={r.regionCode}>
-                <tr
-                  tabIndex={0}
-                  aria-selected={selected}
-                  onClick={() => onSelect(r.regionCode)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      onSelect(r.regionCode)
-                    }
-                  }}
-                  className={cn(
-                    rowActionClass,
-                    selected && selectedRowClass,
-                  )}
-                >
-                  <td className={tdClass("start", "font-medium")}>
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden="true" className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: provinceFill(price, average).fillColor }} />
-                      {r.name}
-                    </span>
-                  </td>
-                  <td className={tdClass("end", "font-semibold")}>
-                    {missing ? "Tidak ada data" : formatPrice(price, unit)}
-                    {comparison != null ? (
-                      <span className="relative block text-xs @lg:hidden">
-                        <span className="sr-only">vs nasional </span>
-                        <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
+                  <tr
+                    tabIndex={0}
+                    aria-selected={selected}
+                    onClick={() => onSelect(r.regionCode)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        onSelect(r.regionCode)
+                      }
+                    }}
+                    className={cn(rowActionClass, selected && selectedRowClass)}
+                  >
+                    <td className={tdClass("start", "font-medium")}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-3 shrink-0 rounded-sm"
+                          style={{ backgroundColor: provinceFill(price, average).fillColor }}
+                        />
+                        {r.name}
                       </span>
-                    ) : null}
-                  </td>
-                  <td className={tdClass("end", "hidden @lg:table-cell")}>
-                    {comparison == null ? (
-                      <span className="text-slate">—</span>
-                    ) : (
-                      <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
-                    )}
-                  </td>
-                </tr>
-                {selected && selectedDetail != null ? (
-                  <tr className={selectedDetailRowClass}>
-                    <td colSpan={3} className={tdClass("start", "pt-0")}>{selectedDetail}</td>
+                    </td>
+                    <td className={tdClass("end", "font-semibold")}>
+                      {missing ? "Tidak ada data" : formatPrice(price, unit)}
+                      {comparison != null ? (
+                        <span className="relative block text-xs @lg:hidden">
+                          <span className="sr-only">vs nasional </span>
+                          <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className={tdClass("end", "hidden @lg:table-cell")}>
+                      {comparison == null ? (
+                        <span className="text-slate">—</span>
+                      ) : (
+                        <Comparison relation={comparison.relation}>{formatPct(comparison.pct)}</Comparison>
+                      )}
+                    </td>
                   </tr>
-                ) : null}
+                  {selected && selectedDetail != null ? (
+                    <tr className={selectedDetailRowClass}>
+                      <td colSpan={3} className={tdClass("start", "pt-0")}>
+                        {selectedDetail}
+                      </td>
+                    </tr>
+                  ) : null}
                 </Fragment>
               )
             })}

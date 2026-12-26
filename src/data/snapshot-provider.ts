@@ -29,11 +29,7 @@ function hash01(input: string): number {
   return ((hash >>> 0) % 10000) / 10000
 }
 
-function mockPrice(
-  commodity: Commodity,
-  regionCode: string,
-  dateIndex: number,
-): number {
+function mockPrice(commodity: Commodity, regionCode: string, dateIndex: number): number {
   const spread = hash01(`${commodity.id}:${regionCode}`) - 0.5
   const drift = (hash01(`${commodity.id}:${dateIndex}`) - 0.5) * 0.04
   const value = commodity.anchor * (1 + spread * 0.24 + drift)
@@ -56,17 +52,18 @@ export function isOfficialSurveyDate(date: string): boolean {
 
 /** Metadata alone does not load prices. Partial observed coverage counts as loaded. */
 export function isSnapshotLoaded(date: string, commodityId?: string): boolean {
-  const commodities = commodityId == null
-    ? COMMODITIES
-    : COMMODITIES.filter((commodity) => commodity.id === commodityId)
+  const commodities =
+    commodityId == null ? COMMODITIES : COMMODITIES.filter((commodity) => commodity.id === commodityId)
   if (commodities.length === 0) return false
   if (!isOfficialSurveyDate(date)) return availableDates.includes(date)
   const fresh = isFreshDate(date)
-  return commodities.some((commodity) => provinces.some((province) => {
-    const key = `${date}:${commodity.id}:${province.code}`
-    const price = fresh ? freshPrice(key) : LIVE_PRICES[key]
-    return price != null && Number.isFinite(price) && price > 0
-  }))
+  return commodities.some((commodity) =>
+    provinces.some((province) => {
+      const key = `${date}:${commodity.id}:${province.code}`
+      const price = fresh ? freshPrice(key) : LIVE_PRICES[key]
+      return price != null && Number.isFinite(price) && price > 0
+    }),
+  )
 }
 
 /** Newest date with at least one live price. Empty survey days are skipped. */
@@ -81,8 +78,7 @@ export function liveSurveyDates(): string[] {
 }
 
 function buildSnapshot(date: string, commodityId: string): Snapshot {
-  const commodity =
-    COMMODITIES.find((c) => c.id === commodityId) ?? COMMODITIES[0]!
+  const commodity = COMMODITIES.find((c) => c.id === commodityId) ?? COMMODITIES[0]!
   const live = isOfficialSurveyDate(date)
   const fresh = isFreshDate(date)
   const dateIndex = live ? 0 : Math.max(0, availableDates.indexOf(date))

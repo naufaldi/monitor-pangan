@@ -9,7 +9,10 @@ it.effect("every button variant shows feedback without animating when disabled o
     for (const variant of ["pill", "rect", "primary"] as const) {
       const classes = buttonClass(variant)
       assert.isTrue(has(classes, "cursor-pointer"), variant)
-      assert.isTrue(classes.split(" ").some((token) => token.startsWith("not-disabled:hover:bg-")), variant)
+      assert.isTrue(
+        classes.split(" ").some((token) => token.startsWith("not-disabled:hover:bg-")),
+        variant,
+      )
       assert.isTrue(has(classes, "motion-reduce:transition-none"), variant)
       assert.isTrue(has(classes, "motion-reduce:active:scale-100"), variant)
       assert.isTrue(has(classes, "focus-visible:outline-2"), variant)

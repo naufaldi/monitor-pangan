@@ -1,12 +1,6 @@
 import { Badge, Button, CommodityArt, Panel, PriceAmount, hasCommodityArt } from "@monitor-pangan/ui"
 import { COMMODITIES } from "#/data/catalog.ts"
-import {
-  DITINJAU_COPY,
-  PHOTO_UNAVAILABLE_COPY,
-  evidenceLabel,
-  outletLabel,
-  type PublicReport,
-} from "#/data/laporan.ts"
+import { DITINJAU_COPY, PHOTO_UNAVAILABLE_COPY, evidenceLabel, outletLabel, type PublicReport } from "#/data/laporan.ts"
 import { loadProvinces } from "#/data/geo.ts"
 import { placeByCode } from "#/data/places.ts"
 import { formatDateShort, formatRupiah } from "#/lib/format.ts"
@@ -23,10 +17,7 @@ const provinces = new Map(loadProvinces().map((province) => [province.code, prov
 /** Text list of reviewed citizen reports. This is the alternative to the map. */
 export function LaporanList({ rows, canLoadOlder, onLoadOlder }: LaporanListProps) {
   return (
-    <Panel
-      title="Laporan yang ditinjau"
-      description={<span id="ditinjau-arti">{DITINJAU_COPY}</span>}
-    >
+    <Panel title="Laporan yang ditinjau" description={<span id="ditinjau-arti">{DITINJAU_COPY}</span>}>
       <ReportRows rows={rows} />
       {canLoadOlder ? (
         <div className="border-t border-hairline px-4 py-3">
@@ -83,10 +74,27 @@ export function ReportRow({ row }: { row: PublicReport }) {
   )
 }
 
-function PhotoSlot({ presentation, id, commodityId }: { presentation: ReturnType<typeof photoPresentation>; id: string; commodityId: string }) {
+function PhotoSlot({
+  presentation,
+  id,
+  commodityId,
+}: {
+  presentation: ReturnType<typeof photoPresentation>
+  id: string
+  commodityId: string
+}) {
   switch (presentation) {
     case "image":
-      return <img src={`/foto/${id}`} alt="" loading="lazy" width={64} height={64} className="h-16 w-16 shrink-0 rounded-md object-cover" />
+      return (
+        <img
+          src={`/foto/${id}`}
+          alt=""
+          loading="lazy"
+          width={64}
+          height={64}
+          className="h-16 w-16 shrink-0 rounded-md object-cover"
+        />
+      )
     case "unavailable":
     case "label":
       return hasCommodityArt(commodityId) ? (

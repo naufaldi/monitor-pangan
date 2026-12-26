@@ -88,49 +88,83 @@ export const ingestRecent = Effect.fn("Pihps.ingestRecent")(function* (maxDays: 
   let target: string | null = null
   let rowsUpserted = 0
   let dayOutcome: CoverageDay["status"] | "noop" = "noop"
-  const outcome = yield* Effect.exit(Effect.gen(function* () {
-    const coverage = yield* store.coverageSince(STATIC_LIVE_THROUGH)
-    target = maxDays > 0 ? planIngestDate(today, STATIC_LIVE_THROUGH, coverage) : null
-    if (target == null) return { dates: [], rowsUpserted: 0 } satisfies IngestResult
-    const date = target
-    const batches = yield* Effect.forEach(
-      Object.entries(BI_TO_KEMENDAGRI),
-      ([provinceId, regionCode]) => Effect.gen(function* () {
-        const json = yield* source.fetchGrid(date, provinceId)
-        return yield* parsePihpsGrid(date, regionCode, json)
-      }),
-      { concurrency: 5 },
-    )
-    const rows = batches.flat()
-    dayOutcome = classifySuccessfulDay(date, today, rows.length)
-    rowsUpserted = yield* store.upsertDay(date, dayOutcome, rows, startedAt).pipe(
-      Effect.tapError((error) => Effect.sync(() => { rowsUpserted = error.rowsUpserted ?? 0 })),
-    )
-    return { dates: [date], rowsUpserted } satisfies IngestResult
-  }))
+  const outcome = yield* Effect.exit(
+    Effect.gen(function* () {
+      const coverage = yield* store.coverageSince(STATIC_LIVE_THROUGH)
+      target = maxDays > 0 ? planIngestDate(today, STATIC_LIVE_THROUGH, coverage) : null
+      if (target == null) return { dates: [], rowsUpserted: 0 } satisfies IngestResult
+      const date = target
+      const batches = yield* Effect.forEach(
+        Object.entries(BI_TO_KEMENDAGRI),
+        ([provinceId, regionCode]) =>
+          Effect.gen(function* () {
+            const json = yield* source.fetchGrid(date, provinceId)
+            return yield* parsePihpsGrid(date, regionCode, json)
+          }),
+        { concurrency: 5 },
+      )
+      const rows = batches.flat()
+      dayOutcome = classifySuccessfulDay(date, today, rows.length)
+      rowsUpserted = yield* store.upsertDay(date, dayOutcome, rows, startedAt).pipe(
+        Effect.tapError((error) =>
+          Effect.sync(() => {
+            rowsUpserted = error.rowsUpserted ?? 0
+          }),
+        ),
+      )
+      return { dates: [date], rowsUpserted } satisfies IngestResult
+    }),
+  )
   const failure = Exit.isFailure(outcome) ? Option.getOrNull(Cause.failureOption(outcome.cause)) : null
-  const category = Exit.isSuccess(outcome) ? "complete" : failure?._tag ?? "Defect"
-  const details = { event: "pihps_ingest", targetDate: target, outcome: Exit.isFailure(outcome) ? "error" : dayOutcome, category, rowsUpserted }
+  const category = Exit.isSuccess(outcome) ? "complete" : (failure?._tag ?? "Defect")
+  const details = {
+    event: "pihps_ingest",
+    targetDate: target,
+    outcome: Exit.isFailure(outcome) ? "error" : dayOutcome,
+    category,
+    rowsUpserted,
+  }
   if (Exit.isFailure(outcome)) {
     yield* Effect.logError(details)
-    if (target != null) yield* store.upsertDay(target, "error", [], startedAt).pipe(
-      Effect.catchAllCause(() => Effect.logError({ ...details, event: "pihps_day_record_failed", originalCategory: category, category: "StoreError" })),
-    )
+    if (target != null)
+      yield* store.upsertDay(target, "error", [], startedAt).pipe(
+        Effect.catchAllCause(() =>
+          Effect.logError({
+            ...details,
+            event: "pihps_day_record_failed",
+            originalCategory: category,
+            category: "StoreError",
+          }),
+        ),
+      )
   }
-  const recorded = yield* Effect.exit(store.recordJob({
-    startedAt,
-    status: Exit.isSuccess(outcome) ? "complete" : "error",
-    rowsUpserted,
-    note: `target=${target ?? "none"} category=${category}`,
-  }))
+  const recorded = yield* Effect.exit(
+    store.recordJob({
+      startedAt,
+      status: Exit.isSuccess(outcome) ? "complete" : "error",
+      rowsUpserted,
+      note: `target=${target ?? "none"} category=${category}`,
+    }),
+  )
   if (Exit.isFailure(recorded)) {
-    yield* Effect.logError({ ...details, event: "pihps_job_record_failed", outcome: "error", originalCategory: category, category: "StoreError", jobRecorded: false })
+    yield* Effect.logError({
+      ...details,
+      event: "pihps_job_record_failed",
+      outcome: "error",
+      originalCategory: category,
+      category: "StoreError",
+      jobRecorded: false,
+    })
   }
   // The snapshot is derived. A failure here leaves the request path to scan once and backfill.
   if (target != null) {
-    yield* store.publishFresh().pipe(
-      Effect.catchAllCause((cause) => Effect.logError({ event: "pihps_fresh_precompute_failed", message: Cause.pretty(cause) })),
-    )
+    yield* store
+      .publishFresh()
+      .pipe(
+        Effect.catchAllCause((cause) =>
+          Effect.logError({ event: "pihps_fresh_precompute_failed", message: Cause.pretty(cause) }),
+        ),
+      )
   }
   if (Exit.isFailure(outcome)) return yield* Effect.failCause(outcome.cause)
   if (Exit.isFailure(recorded)) return yield* Effect.failCause(recorded.cause)

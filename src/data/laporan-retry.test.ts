@@ -70,7 +70,11 @@ const makeOrigin = (presign: boolean) => {
           )
       : null,
   }
-  const layer = Layer.mergeAll(laporanStoreLayer(sqliteD1(raw), memoryBucket()), Layer.succeed(LaporanEdge, edge), adminAuthFromEnv({}))
+  const layer = Layer.mergeAll(
+    laporanStoreLayer(sqliteD1(raw), memoryBucket()),
+    Layer.succeed(LaporanEdge, edge),
+    adminAuthFromEnv({}),
+  )
   const call = (request: Request) =>
     handleLaporan(request).pipe(
       Effect.provide(layer),
@@ -78,7 +82,9 @@ const makeOrigin = (presign: boolean) => {
         const response = laporanHttpError(error)
         return response == null ? Effect.die(error) : Effect.succeed(response)
       }),
-      Effect.flatMap((response) => (response == null ? Effect.die("laporan route returned null") : Effect.succeed(response))),
+      Effect.flatMap((response) =>
+        response == null ? Effect.die("laporan route returned null") : Effect.succeed(response),
+      ),
     )
   const state = { lost: false }
   const sent: Array<Record<string, unknown>> = []
@@ -96,7 +102,8 @@ const makeOrigin = (presign: boolean) => {
     })
   }
   const count = () => Number((raw.prepare("SELECT COUNT(*) AS n FROM laporan_warga").get() as { n: number }).n)
-  const cell = (sql: string, ...values: unknown[]) => raw.prepare(sql).get(...(values as never[])) as Record<string, unknown>
+  const cell = (sql: string, ...values: unknown[]) =>
+    raw.prepare(sql).get(...(values as never[])) as Record<string, unknown>
   return { call, fetcher, state, sent, count, cell }
 }
 
@@ -217,13 +224,16 @@ it.effect("a lost-response photo replay keeps the normalized alias and offers up
     // The replay returns a fresh upload URL for the SAME pending object, so the original photo can finish.
     const replay = yield* postReport(retryBody(attempt, "ok"), origin.fetcher)
     assert.strictEqual(replay.receiptToken, null)
-    assert.ok(replay.uploadUrl != null && replay.uploadUrl.includes(`pending/${id}.jpg`))
+    assert.ok(replay.uploadUrl?.includes(`pending/${id}.jpg`))
     assert.strictEqual(origin.count(), 1)
     // The wire replay stays generic: no persisted status, alias, evidence, note, or receipt secret.
     const raw = yield* origin.call(
       new Request("https://test.local/api/laporan", { method: "POST", body: JSON.stringify(retryBody(attempt, "ok")) }),
     )
-    const payload = (yield* Effect.tryPromise({ try: () => raw.json() as Promise<Record<string, unknown>>, catch: (cause) => cause }))
+    const payload = yield* Effect.tryPromise({
+      try: () => raw.json() as Promise<Record<string, unknown>>,
+      catch: (cause) => cause,
+    })
     assert.strictEqual(payload.status, "pending")
     assert.strictEqual(payload.receiptToken, null)
     const serialized = JSON.stringify(payload)

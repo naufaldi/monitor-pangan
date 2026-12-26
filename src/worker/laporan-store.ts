@@ -26,11 +26,11 @@ export class SubmitRejected extends Data.TaggedError("SubmitRejected")<{
   readonly message: string
 }> {}
 
-export class CursorRejected extends Data.TaggedError("CursorRejected")<{}> {}
+export class CursorRejected extends Data.TaggedError("CursorRejected") {}
 
-export class DecisionConflict extends Data.TaggedError("DecisionConflict")<{}> {}
+export class DecisionConflict extends Data.TaggedError("DecisionConflict") {}
 
-export class ReportMissing extends Data.TaggedError("ReportMissing")<{}> {}
+export class ReportMissing extends Data.TaggedError("ReportMissing") {}
 
 export type SubmitResult = {
   id: string
@@ -331,19 +331,25 @@ const beforeCutoff = (expiresAt: number | null) =>
 
 /** D1 + R2 implementation of the citizen-report lane. */
 export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
-  const ready = ensureMigrated(db).pipe(
-    Effect.mapError((error) => new LaporanStoreError({ message: error.message })),
-  )
+  const ready = ensureMigrated(db).pipe(Effect.mapError((error) => new LaporanStoreError({ message: error.message })))
 
   const run = <A>(sql: string, ...values: unknown[]) =>
     Effect.tryPromise({
-      try: () => db.prepare(sql).bind(...values).all<A>(),
+      try: () =>
+        db
+          .prepare(sql)
+          .bind(...values)
+          .all<A>(),
       catch: storeError,
     })
 
   const exec = (sql: string, ...values: unknown[]) =>
     Effect.tryPromise({
-      try: () => db.prepare(sql).bind(...values).run(),
+      try: () =>
+        db
+          .prepare(sql)
+          .bind(...values)
+          .run(),
       catch: storeError,
     })
 
@@ -400,7 +406,9 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       const existing = yield* load(body.id)
       if (existing != null) {
         // A replay after the pending cutoff gets no upload, so an expired photo cannot be replaced.
-        const replaceable = existing.photo_key === `pending/${existing.id}.jpg` && (yield* beforeCutoff(photoExpiresAt(existing.submitted_at)))
+        const replaceable =
+          existing.photo_key === `pending/${existing.id}.jpg` &&
+          (yield* beforeCutoff(photoExpiresAt(existing.submitted_at)))
         return {
           id: existing.id,
           created: false,
@@ -409,8 +417,12 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
           receiptToken: null,
         }
       }
-      const receiptToken = yield* newReceiptToken.pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
-      const receiptHash = yield* hashReceiptToken(receiptToken).pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
+      const receiptToken = yield* newReceiptToken.pipe(
+        Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })),
+      )
+      const receiptHash = yield* hashReceiptToken(receiptToken).pipe(
+        Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })),
+      )
       const photoKey = body.photo ? `pending/${body.id}.jpg` : null
       const written = yield* exec(
         `INSERT OR IGNORE INTO laporan_warga (
@@ -439,18 +451,22 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       }
     })
 
-  const receiptStatus = (id: string, token: string) => Effect.gen(function* () {
-    yield* ready
-    // One primary-key lookup. No photo, alias, or moderator-note read is needed.
-    const out = yield* run<{ status: string; receipt_token_hash: string | null }>(
-      "SELECT status, receipt_token_hash FROM laporan_warga WHERE id = ?", id,
-    )
-    const row = out.results[0]
-    const hash = yield* hashReceiptToken(token).pipe(Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })))
-    if (!receiptHashMatches(hash, row?.receipt_token_hash ?? null)) return null
-    const status = row == null ? null : asStatus(row.status)
-    return status == null ? null : { status }
-  })
+  const receiptStatus = (id: string, token: string) =>
+    Effect.gen(function* () {
+      yield* ready
+      // One primary-key lookup. No photo, alias, or moderator-note read is needed.
+      const out = yield* run<{ status: string; receipt_token_hash: string | null }>(
+        "SELECT status, receipt_token_hash FROM laporan_warga WHERE id = ?",
+        id,
+      )
+      const row = out.results[0]
+      const hash = yield* hashReceiptToken(token).pipe(
+        Effect.mapError(() => new LaporanStoreError({ message: "receipt unavailable" })),
+      )
+      if (!receiptHashMatches(hash, row?.receipt_token_hash ?? null)) return null
+      const status = row == null ? null : asStatus(row.status)
+      return status == null ? null : { status }
+    })
 
   const reports = (query: LaporanQuery, today: string, nowMs: number) =>
     Effect.gen(function* () {
@@ -555,7 +571,9 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       })
       const last = page[page.length - 1]
       const nextCursor =
-        extra != null && last != null && last.reviewed_at != null ? encodeCursor(last.reviewed_at, last.id, `admin-${status}`) : null
+        extra != null && last != null && last.reviewed_at != null
+          ? encodeCursor(last.reviewed_at, last.id, `admin-${status}`)
+          : null
       return { rows, nextCursor }
     })
 

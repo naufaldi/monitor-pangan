@@ -12,7 +12,7 @@ import appCss from "../styles.css?url"
 
 export const Route = createRootRoute({
   head: ({ matches }) => {
-    const hasPageSeo = Object.values(ROUTE_SEO).some(page => page.path === matches.at(-1)?.pathname)
+    const hasPageSeo = Object.values(ROUTE_SEO).some((page) => page.path === matches.at(-1)?.pathname)
     return {
       meta: [
         { charSet: "utf-8" },
@@ -53,13 +53,23 @@ function Shell() {
       <header className="mx-auto w-full max-w-6xl px-4">
         <div className="flex flex-wrap items-center justify-between gap-2 py-3">
           <h1 className={showFreshness ? "max-sm:basis-full" : undefined}>
-            <Link to="/" className={focusRing}><MarketBrand /></Link>
+            <Link to="/" className={focusRing}>
+              <MarketBrand />
+            </Link>
           </h1>
           {pihpsBadge ? (
             <Badge tone={dataBadgeTone(badge)}>
-              {homeDate && dataBadgeTone(badge) === "neutral"
-                ? <><span className="sm:hidden"><span className="sr-only">PIHPS eceran · </span>{formatDateShort(homeDate)}</span><span className="hidden sm:inline">{badge}</span></>
-                : badge}
+              {homeDate && dataBadgeTone(badge) === "neutral" ? (
+                <>
+                  <span className="sm:hidden">
+                    <span className="sr-only">PIHPS eceran · </span>
+                    {formatDateShort(homeDate)}
+                  </span>
+                  <span className="hidden sm:inline">{badge}</span>
+                </>
+              ) : (
+                badge
+              )}
             </Badge>
           ) : null}
         </div>
@@ -67,7 +77,11 @@ function Shell() {
           <Navbar />
         </div>
       </header>
-      {showFreshness ? <div className="mx-auto w-full max-w-6xl px-4 pt-4"><PriceFreshness reserveSpace /></div> : null}
+      {showFreshness ? (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+          <PriceFreshness reserveSpace />
+        </div>
+      ) : null}
       <Outlet />
     </div>
   )
@@ -77,7 +91,9 @@ function NotFoundPage() {
   return (
     <PageShell className="items-start py-12">
       <PageHeader title="Halaman tidak ditemukan" description="Periksa alamatnya atau kembali ke peta harga pangan." />
-      <Link to="/" className={buttonClass("primary")}>Kembali ke peta</Link>
+      <Link to="/" className={buttonClass("primary")}>
+        Kembali ke peta
+      </Link>
     </PageShell>
   )
 }

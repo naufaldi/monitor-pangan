@@ -14,7 +14,7 @@ import {
   SubmitRejected,
 } from "./laporan-store.ts"
 
-export class TurnstileRejected extends Data.TaggedError("TurnstileRejected")<{}> {}
+export class TurnstileRejected extends Data.TaggedError("TurnstileRejected") {}
 
 export class LaporanEdge extends Context.Tag("LaporanEdge")<
   LaporanEdge,
@@ -228,7 +228,7 @@ const submitReport = Effect.fn("Laporan.submit")(function* (request: Request) {
   const remainingSec =
     saved.photoExpiresAtMs == null ? 0 : Math.floor((saved.photoExpiresAtMs - signedAt.epochMillis) / 1000)
   const uploadUrl =
-    saved.photoKey != null && saved.photoKey.startsWith("pending/") && edge.presign != null && remainingSec >= 1
+    saved.photoKey?.startsWith("pending/") && edge.presign != null && remainingSec >= 1
       ? yield* edge
           .presign(saved.id, signedAt.epochMillis, Math.min(PRESIGN_EXPIRES_SEC, remainingSec))
           .pipe(Effect.catchAll(() => Effect.succeed(null)))

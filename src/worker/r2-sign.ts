@@ -65,14 +65,7 @@ export const presignPendingPut = (config: PresignConfig, id: string, nowMs: numb
     const canonicalQuery = query.map(([name, value]) => `${name}=${value}`).join("&")
     const canonicalHeaders = `host:${host}\n`
     const payloadHash = "UNSIGNED-PAYLOAD"
-    const canonicalRequest = [
-      "PUT",
-      canonicalUri,
-      canonicalQuery,
-      canonicalHeaders,
-      "host",
-      payloadHash,
-    ].join("\n")
+    const canonicalRequest = ["PUT", canonicalUri, canonicalQuery, canonicalHeaders, "host", payloadHash].join("\n")
     const requestHash = yield* sha256Hex(canonicalRequest)
     const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, requestHash].join("\n")
     const kDate = yield* hmac(encoder.encode(`AWS4${config.secretAccessKey}`), dateStamp)

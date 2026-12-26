@@ -40,11 +40,7 @@ export interface PriceDataProvider {
   dates(): string[]
   provinces(): { code: string; name: string }[]
   snapshot(date: string, commodityId: string): Snapshot
-  trend(
-    commodityId: string,
-    regionCode?: string | null,
-    range?: Partial<TrendRange>,
-  ): TrendSeries
+  trend(commodityId: string, regionCode?: string | null, range?: Partial<TrendRange>): TrendSeries
 }
 
 /**
@@ -59,25 +55,25 @@ function seriesTrend(
   labels: string[],
   store: Record<string, (number | null)[]>,
 ): TrendSeries | null {
-  const natKey = `${commodity.id}|nasional`;
-  const nat = store[natKey];
-  if (nat == null) return null;
-  const national: TrendPoint[] = [];
-  const selectedPoints: TrendPoint[] = [];
-  const wantSelected = regionCode != null && regionCode !== "";
-  const sel = wantSelected ? (store[`${commodity.id}|${regionCode}`] ?? []) : [];
+  const natKey = `${commodity.id}|nasional`
+  const nat = store[natKey]
+  if (nat == null) return null
+  const national: TrendPoint[] = []
+  const selectedPoints: TrendPoint[] = []
+  const wantSelected = regionCode != null && regionCode !== ""
+  const sel = wantSelected ? (store[`${commodity.id}|${regionCode}`] ?? []) : []
   for (let i = 0; i < labels.length; i++) {
-    const date = labels[i]!;
-    if (date < range.from || date > range.to) continue;
-    const price = nat[i];
-    if (price == null) continue;
-    national.push({ date, price });
+    const date = labels[i]!
+    if (date < range.from || date > range.to) continue
+    const price = nat[i]
+    if (price == null) continue
+    national.push({ date, price })
     if (wantSelected) {
-      const sp = sel[i];
-      if (sp != null) selectedPoints.push({ date, price: sp });
+      const sp = sel[i]
+      if (sp != null) selectedPoints.push({ date, price: sp })
     }
   }
-  if (national.length === 0) return null;
+  if (national.length === 0) return null
   return trendSeries(commodity, range, national, wantSelected ? selectedPoints : null)
 }
 
@@ -138,13 +134,8 @@ function foldFreshPeriods(
   return trendSeries(commodity, requested, national, selected)
 }
 
-function buildTrend(
-  commodityId: string,
-  regionCode?: string | null,
-  range?: Partial<TrendRange>,
-): TrendSeries {
-  const commodity =
-    COMMODITIES.find((c) => c.id === commodityId) ?? COMMODITIES[0]!
+function buildTrend(commodityId: string, regionCode?: string | null, range?: Partial<TrendRange>): TrendSeries {
+  const commodity = COMMODITIES.find((c) => c.id === commodityId) ?? COMMODITIES[0]!
   const allDates = liveSurveyDates()
   const requested: TrendRange = {
     from: range?.from ?? allDates[0],
@@ -152,16 +143,14 @@ function buildTrend(
     resolution: range?.resolution ?? "day",
   }
   if (requested.resolution === "week") {
-    const hit = seriesTrend(commodity, regionCode, requested, TREND_WEEKS, TREND_WEEKLY);
-    if (hit != null) return foldFreshPeriods(hit, commodity, regionCode, "week", requested);
+    const hit = seriesTrend(commodity, regionCode, requested, TREND_WEEKS, TREND_WEEKLY)
+    if (hit != null) return foldFreshPeriods(hit, commodity, regionCode, "week", requested)
   }
   if (requested.resolution === "month") {
-    const hit = seriesTrend(commodity, regionCode, requested, TREND_MONTHS, TREND_MONTHLY);
-    if (hit != null) return foldFreshPeriods(hit, commodity, regionCode, "month", requested);
+    const hit = seriesTrend(commodity, regionCode, requested, TREND_MONTHS, TREND_MONTHLY)
+    if (hit != null) return foldFreshPeriods(hit, commodity, regionCode, "month", requested)
   }
-  const dates = allDates.filter(
-    (d) => d >= requested.from && d <= requested.to,
-  )
+  const dates = allDates.filter((d) => d >= requested.from && d <= requested.to)
   const national: TrendPoint[] = []
   const selectedPoints: TrendPoint[] = []
   const wantSelected = regionCode != null && regionCode !== ""
@@ -186,9 +175,7 @@ function trendSeries(
   const first = national[0]
   const last = national[national.length - 1]
   const changePct =
-    first == null || last == null || first.price === 0
-      ? 0
-      : ((last.price - first.price) / first.price) * 100
+    first == null || last == null || first.price === 0 ? 0 : ((last.price - first.price) / first.price) * 100
   return {
     commodity,
     unit: commodity.unit,

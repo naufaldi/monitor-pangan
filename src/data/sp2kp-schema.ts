@@ -14,9 +14,11 @@ const SeriesSchema = Schema.Struct({
   unit: Schema.Literal("kg"),
   latest: Schema.NullOr(Sp2kpPointSchema),
   previous: Schema.NullOr(Sp2kpPointSchema),
-}).pipe(Schema.filter((series) =>
-  series.previous == null || (series.latest != null && series.previous.date < series.latest.date),
-))
+}).pipe(
+  Schema.filter(
+    (series) => series.previous == null || (series.latest != null && series.previous.date < series.latest.date),
+  ),
+)
 
 /**
  * Public read model: the latest two stored observations per national variant, in catalog order.
@@ -25,9 +27,12 @@ const SeriesSchema = Schema.Struct({
 export const Sp2kpNationalSchema = Schema.Struct({
   source: Schema.Literal(SP2KP_SOURCE_ID),
   series: Schema.Array(SeriesSchema),
-}).pipe(Schema.filter((national) =>
-  national.series.length === SP2KP_COMMODITIES.length &&
-  SP2KP_COMMODITIES.every((commodity, index) => national.series[index]?.commodityId === commodity.id),
-))
+}).pipe(
+  Schema.filter(
+    (national) =>
+      national.series.length === SP2KP_COMMODITIES.length &&
+      SP2KP_COMMODITIES.every((commodity, index) => national.series[index]?.commodityId === commodity.id),
+  ),
+)
 
 export type Sp2kpNational = typeof Sp2kpNationalSchema.Type

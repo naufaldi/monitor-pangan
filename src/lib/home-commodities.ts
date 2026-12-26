@@ -5,7 +5,8 @@ import { SP2KP_COMMODITIES } from "#/data/sp2kp-catalog.ts"
 export const NATIONAL_ONLY_HINT = "Nasional · HNT"
 
 /** Why the national-only staples are missing from the picker while a province is selected. */
-export const NATIONAL_ONLY_NOTE = "Terigu, kedelai impor, ikan kembung, tahu dan tempe hanya punya harga nasional (HNT). Kembali ke nasional untuk melihatnya."
+export const NATIONAL_ONLY_NOTE =
+  "Terigu, kedelai impor, ikan kembung, tahu dan tempe hanya punya harga nasional (HNT). Kembali ke nasional untuk melihatnya."
 
 /**
  * Peta's commodity picker: every PIHPS commodity, plus the national-only HNT staples in their

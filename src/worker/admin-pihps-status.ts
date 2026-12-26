@@ -33,27 +33,38 @@ export const parseJobNote = (note: string | null): { targetDate: string | null; 
 export const adminPihpsStatus = Effect.fn("Admin.pihpsStatus")(function* () {
   const { report, unresolvedTradingDays } = yield* pihpsHealthReport()
   const store = yield* PihpsHealthReadStore
-  const jobs = yield* store.jobs().pipe(
-    Effect.catchAll(() => Effect.logError({ event: "admin_pihps_jobs_unavailable" }).pipe(Effect.as({ attempt: null, lastImport: null }))),
-  )
+  const jobs = yield* store
+    .jobs()
+    .pipe(
+      Effect.catchAll(() =>
+        Effect.logError({ event: "admin_pihps_jobs_unavailable" }).pipe(Effect.as({ attempt: null, lastImport: null })),
+      ),
+    )
   const attempt = jobs.attempt
   const attemptNote = parseJobNote(attempt?.note ?? null)
   const importNote = parseJobNote(jobs.lastImport?.note ?? null)
-  const outcome = attempt?.status === "complete" ? "complete" as const : "error" as const
+  const outcome = attempt?.status === "complete" ? ("complete" as const) : ("error" as const)
   const status: AdminPihpsStatus = {
     health: report,
-    lastAttempt: attempt == null ? null : {
-      at: attempt.started_at,
-      outcome,
-      targetDate: attemptNote.targetDate,
-      reason: outcome === "complete" ? null : attemptNote.category == null ? "unknown" : reasonOf(attemptNote.category),
-      rowsUpserted: attempt.rows_upserted,
-    },
-    lastImport: jobs.lastImport == null ? null : {
-      at: jobs.lastImport.started_at,
-      targetDate: importNote.targetDate,
-      rowsUpserted: jobs.lastImport.rows_upserted,
-    },
+    lastAttempt:
+      attempt == null
+        ? null
+        : {
+            at: attempt.started_at,
+            outcome,
+            targetDate: attemptNote.targetDate,
+            reason:
+              outcome === "complete" ? null : attemptNote.category == null ? "unknown" : reasonOf(attemptNote.category),
+            rowsUpserted: attempt.rows_upserted,
+          },
+    lastImport:
+      jobs.lastImport == null
+        ? null
+        : {
+            at: jobs.lastImport.started_at,
+            targetDate: importNote.targetDate,
+            rowsUpserted: jobs.lastImport.rows_upserted,
+          },
     unresolvedTradingDays,
   }
   return status

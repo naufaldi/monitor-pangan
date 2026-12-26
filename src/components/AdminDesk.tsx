@@ -1,6 +1,26 @@
 import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Effect } from "effect"
-import { Badge, Button, Card, Checkbox, cn, CommodityArt, Comparison, FieldInput, FieldSelect, PriceAmount, SectionHeader, SegmentedControl, StatusMessage, hasCommodityArt, selectedDetailRowClass, tableClass, tdClass, thClass, type Relation } from "@monitor-pangan/ui"
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  cn,
+  CommodityArt,
+  Comparison,
+  FieldInput,
+  FieldSelect,
+  PriceAmount,
+  SectionHeader,
+  SegmentedControl,
+  StatusMessage,
+  hasCommodityArt,
+  selectedDetailRowClass,
+  tableClass,
+  tdClass,
+  thClass,
+  type Relation,
+} from "@monitor-pangan/ui"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { formatHealthTime } from "#/data/health-copy.ts"
 import {
@@ -20,11 +40,7 @@ import {
   type DecideBody,
   type Evidence,
 } from "#/data/laporan.ts"
-import {
-  createDecisionController,
-  DECISION_FAILURE_COPY,
-  type DecisionFeedback,
-} from "./admin-decision.ts"
+import { createDecisionController, DECISION_FAILURE_COPY, type DecisionFeedback } from "./admin-decision.ts"
 import {
   bulkLock,
   bulkOutcomeLabel,
@@ -55,7 +71,8 @@ type AdminDeskProps = {
 const provinces = new Map(loadProvinces().map((province) => [province.code, province.name]))
 const commodityOf = (id: string) => COMMODITIES.find((entry) => entry.id === id)
 const priceText = (commodityId: string, price: number) => formatPrice(price, commodityOf(commodityId)?.unit ?? "kg")
-const reportTitle = (commodityId: string, price: number) => `${commodityOf(commodityId)?.name ?? commodityId} ${priceText(commodityId, price)}`
+const reportTitle = (commodityId: string, price: number) =>
+  `${commodityOf(commodityId)?.name ?? commodityId} ${priceText(commodityId, price)}`
 const placeText = (placeCode: string) => {
   const province = provinces.get(placeCode.slice(0, 2))
   const place = placeByCode(placeCode)?.name ?? placeCode
@@ -83,11 +100,23 @@ function ReportHeading({ commodityId, price }: { commodityId: string; price: num
 function PihpsComparisonText({ item }: { item: AdminPendingItem }) {
   const change = pihpsChange(item)
   if (change == null) return <p className="text-sm text-slate">{pihpsComparison(item)}</p>
-  return <p className="text-sm"><Comparison relation={pihpsRelation(change)}>{pihpsComparison(item)}</Comparison></p>
+  return (
+    <p className="text-sm">
+      <Comparison relation={pihpsRelation(change)}>{pihpsComparison(item)}</Comparison>
+    </p>
+  )
 }
 
 /** Commodity name with its market illustration when one exists; the name is always text. */
-function CommodityName({ commodityId, children, className }: { commodityId: string; children: ReactNode; className?: string }) {
+function CommodityName({
+  commodityId,
+  children,
+  className,
+}: {
+  commodityId: string
+  children: ReactNode
+  className?: string
+}) {
   return (
     <span className={cn("flex min-w-0 items-center gap-2", className)}>
       {hasCommodityArt(commodityId) ? <CommodityArt commodityId={commodityId} className="w-10" /> : null}
@@ -113,11 +142,17 @@ const subscribeWide = (notify: () => void) => {
   return () => query.removeEventListener("change", notify)
 }
 /** Desktop gets the comparison table; narrow screens get stacked rows. Admin renders client-only. */
-const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true)
+const useWide = () =>
+  useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  )
 
 /** Evidence is shown on every decided row; a decision that recorded none says so. */
 export function decisionText(row: AdminReviewedItem): string {
-  const when = row.reviewedAt == null ? "Waktu keputusan tidak tercatat" : `Diputuskan ${formatHealthTime(row.reviewedAt)}`
+  const when =
+    row.reviewedAt == null ? "Waktu keputusan tidak tercatat" : `Diputuskan ${formatHealthTime(row.reviewedAt)}`
   return `${when} · ${row.evidence == null ? "Bukti tidak dicatat" : `Bukti: ${evidenceLabel(row.evidence)}`}`
 }
 
@@ -128,7 +163,10 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
   const [reviewed, setReviewed] = useState<readonly AdminReviewedItem[]>([])
   const [reviewedCursor, setReviewedCursor] = useState<string | null>(null)
   const [pendingStatus, setPendingStatus] = useState<RequestStatus>("loading")
-  const [reviewedRequest, setReviewedRequest] = useState<{ status: RequestStatus; cursor: string | null }>({ status: "loading", cursor: null })
+  const [reviewedRequest, setReviewedRequest] = useState<{ status: RequestStatus; cursor: string | null }>({
+    status: "loading",
+    cursor: null,
+  })
   const [evidence, setEvidence] = useState<Readonly<Record<string, Evidence>>>({})
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const { bulk, labels } = useSyncExternalStore(runner.subscribe, runner.getSnapshot, runner.getSnapshot)
@@ -140,7 +178,11 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
   const viewRef = useRef<View>("pending")
   const wide = useWide()
   const controller = useMemo(() => createDecisionController(), [])
-  const { inflight, feedback } = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)
+  const { inflight, feedback } = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+    controller.getSnapshot,
+  )
 
   const reload = () => {
     const generation = ++pendingGen.current
@@ -218,24 +260,40 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
   const selectedItems = visibleItems.filter((item) => selected.has(item.id))
   const allSelected = visibleItems.length > 0 && selectedItems.length === visibleItems.length
   const evidenceFor = (id: string): Evidence => evidence[id] ?? "none"
-  const toggleSelected = (id: string, on: boolean) => setSelected((current) => {
-    const next = new Set(current)
-    if (on) next.add(id)
-    else next.delete(id)
-    return next
-  })
+  const toggleSelected = (id: string, on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
 
   const startConfirm = (action: BulkAction) => {
     if (locked) return
-    runner.addLabels(Object.fromEntries(selectedItems.map((item) => [item.id, `${reportTitle(item.commodityId, item.price)} · ${placeText(item.placeCode)}`])))
-    setBulk({ phase: "confirm", action, targets: selectedItems.map((item) => ({ id: item.id, evidence: evidenceFor(item.id) })) })
+    runner.addLabels(
+      Object.fromEntries(
+        selectedItems.map((item) => [
+          item.id,
+          `${reportTitle(item.commodityId, item.price)} · ${placeText(item.placeCode)}`,
+        ]),
+      ),
+    )
+    setBulk({
+      phase: "confirm",
+      action,
+      targets: selectedItems.map((item) => ({ id: item.id, evidence: evidenceFor(item.id) })),
+    })
   }
 
   const execute = (action: BulkAction, targets: readonly BulkTarget[]) => {
     void Effect.runPromise(runner.run(action, targets)).then((run) => {
       if (run == null || runner.getSnapshot().stopped) return
       if (run.sessionExpired) return onReject()
-      const settled = new Set(run.results.filter((result) => !isRetryable(result.outcome) && result.outcome !== "skipped").map((result) => result.id))
+      const settled = new Set(
+        run.results
+          .filter((result) => !isRetryable(result.outcome) && result.outcome !== "skipped")
+          .map((result) => result.id),
+      )
       setSelected((current) => new Set([...current].filter((id) => !settled.has(id))))
       reload()
     })
@@ -245,11 +303,16 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
     <section className="flex flex-col gap-3">
       <SegmentedControl
         label="Tampilan laporan"
-        options={[
-          { value: "pending", label: pendingStatus === "ready" && items != null ? `Menunggu (${items.length})` : "Menunggu" },
-          { value: "reviewed", label: "Diterima" },
-          { value: "rejected", label: "Ditolak" },
-        ] as const}
+        options={
+          [
+            {
+              value: "pending",
+              label: pendingStatus === "ready" && items != null ? `Menunggu (${items.length})` : "Menunggu",
+            },
+            { value: "reviewed", label: "Diterima" },
+            { value: "rejected", label: "Ditolak" },
+          ] as const
+        }
         value={view}
         disabled={locked}
         onChange={(next) => {
@@ -270,7 +333,11 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
         <>
           <SectionHeader
             title="Menunggu"
-            description={pendingStatus === "ready" && items != null && items[0] != null ? `Terlama dikirim ${formatHealthTime(items[0].submittedAt)}` : undefined}
+            description={
+              pendingStatus === "ready" && items != null && items[0] != null
+                ? `Terlama dikirim ${formatHealthTime(items[0].submittedAt)}`
+                : undefined
+            }
           />
           {bulk.phase === "done" ? (
             <BulkResults
@@ -296,11 +363,19 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
               onCancel={() => setBulk({ phase: "idle" })}
             />
           ) : null}
-          {pendingStatus === "loading" && items == null ? <StatusMessage tone="loading" title="Memuat antrean…" /> : null}
-          {pendingStatus === "error" ? (
-            <StatusMessage tone="error" title="Antrean tidak bisa dimuat." action={<Button onClick={reload}>Coba lagi</Button>} />
+          {pendingStatus === "loading" && items == null ? (
+            <StatusMessage tone="loading" title="Memuat antrean…" />
           ) : null}
-          {pendingStatus === "ready" && visibleItems.length === 0 ? <StatusMessage tone="empty" title={ADMIN_EMPTY_COPY} /> : null}
+          {pendingStatus === "error" ? (
+            <StatusMessage
+              tone="error"
+              title="Antrean tidak bisa dimuat."
+              action={<Button onClick={reload}>Coba lagi</Button>}
+            />
+          ) : null}
+          {pendingStatus === "ready" && visibleItems.length === 0 ? (
+            <StatusMessage tone="empty" title={ADMIN_EMPTY_COPY} />
+          ) : null}
           {visibleItems.length > 0 && pendingStatus !== "error" ? (
             <>
               <BulkBar
@@ -369,7 +444,11 @@ export function AdminDesk({ onSessionExpired: onReject, runner }: AdminDeskProps
           />
           {reviewedRequest.status === "loading" ? <StatusMessage tone="loading" title="Memuat riwayat…" /> : null}
           {reviewedRequest.status === "error" ? (
-            <StatusMessage tone="error" title="Riwayat tidak bisa dimuat." action={<Button onClick={() => loadReviewed(reviewedRequest.cursor, view)}>Coba lagi</Button>} />
+            <StatusMessage
+              tone="error"
+              title="Riwayat tidak bisa dimuat."
+              action={<Button onClick={() => loadReviewed(reviewedRequest.cursor, view)}>Coba lagi</Button>}
+            />
           ) : null}
         </>
       )}
@@ -384,7 +463,13 @@ export function DecisionFeedbackMessage({ feedback, onReload }: { feedback: Deci
     <StatusMessage
       tone="error"
       title={copy.title}
-      action={copy.reload ? <Button type="button" onClick={onReload}>Muat ulang</Button> : undefined}
+      action={
+        copy.reload ? (
+          <Button type="button" onClick={onReload}>
+            Muat ulang
+          </Button>
+        ) : undefined
+      }
     >
       {copy.body}
     </StatusMessage>
@@ -408,7 +493,21 @@ type BulkBarProps = {
 }
 
 /** Selection covers only the visible pending rows; the count is always on screen. */
-export function BulkBar({ total, count, allSelected, disabled, askingReason, note, onNote, onToggleAll, onClear, onApprove, onAskReason, onCancelReason, onReject }: BulkBarProps) {
+export function BulkBar({
+  total,
+  count,
+  allSelected,
+  disabled,
+  askingReason,
+  note,
+  onNote,
+  onToggleAll,
+  onClear,
+  onApprove,
+  onAskReason,
+  onCancelReason,
+  onReject,
+}: BulkBarProps) {
   const noteValid = validRejectNote(note) != null
   return (
     <Card padding="none" className="flex flex-col gap-2 px-3 py-2" role="group" aria-label="Tindakan massal">
@@ -420,10 +519,21 @@ export function BulkBar({ total, count, allSelected, disabled, askingReason, not
           disabled={disabled}
           onChange={onToggleAll}
         />
-        <p className="tabular-nums text-sm text-slate" aria-live="polite">{count === 0 ? "Belum ada yang dipilih" : `${count} dipilih`}</p>
-        {count > 0 ? <Button type="button" disabled={disabled} onClick={onClear}>Hapus pilihan</Button> : null}
+        <p className="tabular-nums text-sm text-slate" aria-live="polite">
+          {count === 0 ? "Belum ada yang dipilih" : `${count} dipilih`}
+        </p>
+        {count > 0 ? (
+          <Button type="button" disabled={disabled} onClick={onClear}>
+            Hapus pilihan
+          </Button>
+        ) : null}
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <Button type="button" variant="primary" disabled={disabled || count === 0 || askingReason} onClick={onApprove}>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={disabled || count === 0 || askingReason}
+            onClick={onApprove}
+          >
             {count > 0 ? `Terima ${count}` : "Terima"}
           </Button>
           <Button type="button" disabled={disabled || count === 0 || askingReason} onClick={onAskReason}>
@@ -442,7 +552,6 @@ export function BulkBar({ total, count, allSelected, disabled, askingReason, not
           <FieldInput
             label={`Alasan penolakan untuk ${count} laporan`}
             hint="Wajib. Alasan yang sama dicatat di setiap laporan yang dipilih."
-
             maxLength={REJECT_NOTE_MAX}
             value={note}
             onChange={(event) => onNote(event.target.value)}
@@ -450,8 +559,12 @@ export function BulkBar({ total, count, allSelected, disabled, askingReason, not
             autoFocus
           />
           <div className="flex gap-2">
-            <Button type="submit" disabled={!noteValid || count === 0}>Lanjut</Button>
-            <Button type="button" onClick={onCancelReason}>Batal</Button>
+            <Button type="submit" disabled={!noteValid || count === 0}>
+              Lanjut
+            </Button>
+            <Button type="button" onClick={onCancelReason}>
+              Batal
+            </Button>
           </div>
         </form>
       ) : null}
@@ -479,7 +592,10 @@ export function BulkConfirm({ action, targets, labels, running, onConfirm, onCan
         {verb} {targets.length} laporan?
       </h3>
       {action.kind === "reject" ? (
-        <p className="text-sm break-words"><span className="text-slate">Alasan: </span>{action.note}</p>
+        <p className="text-sm break-words">
+          <span className="text-slate">Alasan: </span>
+          {action.note}
+        </p>
       ) : (
         <p className="text-sm text-slate">Bukti dicatat sesuai pilihan di setiap laporan.</p>
       )}
@@ -487,7 +603,9 @@ export function BulkConfirm({ action, targets, labels, running, onConfirm, onCan
         {targets.map((target) => (
           <li key={target.id} className="flex flex-wrap justify-between gap-x-3 py-1.5">
             <span className="min-w-0 break-words">{labels[target.id] ?? target.id}</span>
-            {action.kind === "approve" ? <span className="text-slate">Bukti: {evidenceLabel(target.evidence)}</span> : null}
+            {action.kind === "approve" ? (
+              <span className="text-slate">Bukti: {evidenceLabel(target.evidence)}</span>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -495,7 +613,9 @@ export function BulkConfirm({ action, targets, labels, running, onConfirm, onCan
         <Button type="button" variant="primary" disabled={running} onClick={onConfirm}>
           {running ? "Memproses…" : `Ya, ${verb.toLowerCase()} ${targets.length} laporan`}
         </Button>
-        <Button type="button" disabled={running} onClick={onCancel}>Batal</Button>
+        <Button type="button" disabled={running} onClick={onCancel}>
+          Batal
+        </Button>
       </div>
     </Card>
   )
@@ -522,26 +642,54 @@ export function BulkResults({ run, action, labels, onRetry, onSignIn, onClose, s
     other > 0 ? `${other} tidak diubah` : null,
     skipped > 0 ? `${skipped} tidak diproses` : null,
     retryable > 0 ? `${retryable} perlu dicoba lagi` : null,
-  ].filter(Boolean).join(", ")
+  ]
+    .filter(Boolean)
+    .join(", ")
   return (
     <Card padding="md" className="flex flex-col gap-3" role="status" aria-live="polite">
       <p className="font-bold">Hasil: {summary}</p>
-      {run.sessionExpired ? <p className="text-sm text-ember">Sesi berakhir di tengah proses. Laporan yang belum diproses tetap menunggu. Masuk lagi untuk melanjutkan moderasi.</p>
-        : signInRequired ? <p className="text-sm text-ember">Sesi berakhir. Hasil di atas sudah tercatat. Masuk lagi untuk melanjutkan moderasi.</p> : null}
+      {run.sessionExpired ? (
+        <p className="text-sm text-ember">
+          Sesi berakhir di tengah proses. Laporan yang belum diproses tetap menunggu. Masuk lagi untuk melanjutkan
+          moderasi.
+        </p>
+      ) : signInRequired ? (
+        <p className="text-sm text-ember">
+          Sesi berakhir. Hasil di atas sudah tercatat. Masuk lagi untuk melanjutkan moderasi.
+        </p>
+      ) : null}
       <ul className="flex flex-col divide-y divide-hairline text-sm">
         {run.results.map((result) => (
           <li key={result.id} className="flex flex-wrap justify-between gap-x-3 py-1.5">
             <span className="min-w-0 break-words">{labels[result.id] ?? result.id}</span>
-            <span className={result.outcome === "approved" || result.outcome === "rejected" ? "font-semibold text-ink" : "font-semibold text-ember"}>
+            <span
+              className={
+                result.outcome === "approved" || result.outcome === "rejected"
+                  ? "font-semibold text-ink"
+                  : "font-semibold text-ember"
+              }
+            >
               {bulkOutcomeLabel(result.outcome)}
             </span>
           </li>
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        {retryable > 0 && !signInRequired ? <Button type="button" variant="primary" onClick={onRetry}>Coba lagi {retryable} yang gagal</Button> : null}
-        {signInRequired ? <Button type="button" variant="primary" onClick={onSignIn}>Masuk lagi</Button> : null}
-        {signInRequired ? null : <Button type="button" onClick={onClose}>Tutup</Button>}
+        {retryable > 0 && !signInRequired ? (
+          <Button type="button" variant="primary" onClick={onRetry}>
+            Coba lagi {retryable} yang gagal
+          </Button>
+        ) : null}
+        {signInRequired ? (
+          <Button type="button" variant="primary" onClick={onSignIn}>
+            Masuk lagi
+          </Button>
+        ) : null}
+        {signInRequired ? null : (
+          <Button type="button" onClick={onClose}>
+            Tutup
+          </Button>
+        )}
       </div>
     </Card>
   )
@@ -554,15 +702,31 @@ export function BulkResults({ run, action, labels, onRetry, onSignIn, onClose, s
 export function ExpiredBatchView({ runner, onSignIn }: { runner: BulkRunner; onSignIn: () => void }) {
   const { bulk, labels } = useSyncExternalStore(runner.subscribe, runner.getSnapshot, runner.getSnapshot)
   if (bulk.phase === "done") {
-    return <BulkResults run={bulk.run} action={bulk.action} labels={labels} signInRequired onSignIn={onSignIn} onRetry={() => {}} onClose={() => {}} />
+    return (
+      <BulkResults
+        run={bulk.run}
+        action={bulk.action}
+        labels={labels}
+        signInRequired
+        onSignIn={onSignIn}
+        onRetry={() => {}}
+        onClose={() => {}}
+      />
+    )
   }
   return (
     <StatusMessage
       tone="error"
       title="Sesi berakhir."
-      action={<Button type="button" variant="primary" onClick={onSignIn}>Masuk lagi</Button>}
+      action={
+        <Button type="button" variant="primary" onClick={onSignIn}>
+          Masuk lagi
+        </Button>
+      }
     >
-      {bulk.phase === "running" ? "Menunggu permintaan yang sudah terkirim. Laporan berikutnya tidak dikirim; hasilnya muncul di sini." : "Masuk lagi untuk melanjutkan moderasi."}
+      {bulk.phase === "running"
+        ? "Menunggu permintaan yang sudah terkirim. Laporan berikutnya tidak dikirim; hasilnya muncul di sini."
+        : "Masuk lagi untuk melanjutkan moderasi."}
     </StatusMessage>
   )
 }
@@ -579,7 +743,17 @@ type PendingRowProps = {
   busyAction: DecideBody["action"] | null
 }
 
-function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, onReject, onDecide, busyAction }: PendingRowProps) {
+function PendingRow({
+  item,
+  evidence,
+  onEvidence,
+  selected,
+  onSelect,
+  locked,
+  onReject,
+  onDecide,
+  busyAction,
+}: PendingRowProps) {
   const [rejecting, setRejecting] = useState(false)
   const [note, setNote] = useState("")
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
@@ -618,26 +792,52 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
   const busy = busyAction != null || locked
   return (
     <Card padding="none" className={cn("flex gap-1 py-2 pr-3 pl-1", selected && selectedDetailRowClass)}>
-      <Checkbox hideLabel label={`Pilih ${title}`} checked={selected} disabled={locked} onChange={(event) => onSelect(event.target.checked)} />
+      <Checkbox
+        hideLabel
+        label={`Pilih ${title}`}
+        checked={selected}
+        disabled={locked}
+        onChange={(event) => onSelect(event.target.checked)}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1 py-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <ReportHeading commodityId={item.commodityId} price={item.price} />
           <Badge tone="neutral">Menunggu</Badge>
         </div>
-        <p className="text-sm">{outletLabel(item.outlet)} · {placeText(item.placeCode)}</p>
+        <p className="text-sm">
+          {outletLabel(item.outlet)} · {placeText(item.placeCode)}
+        </p>
         <PihpsComparisonText item={item} />
         <p className="text-xs text-slate">
-          Dilihat {formatDateShort(item.seenOn)} · {item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}
+          Dilihat {formatDateShort(item.seenOn)} · {item.alias ?? "Anonim"} · dikirim{" "}
+          {formatHealthTime(item.submittedAt)}
         </p>
         {item.photoExpired ? <PendingPhotoExpired className="mt-1" /> : null}
-        {photoOpen && photoUrl != null ? <img src={photoUrl} alt={`Foto bukti ${title}`} className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64" /> : null}
+        {photoOpen && photoUrl != null ? (
+          <img
+            src={photoUrl}
+            alt={`Foto bukti ${title}`}
+            className="mt-1 max-h-40 w-full rounded-md object-contain sm:w-64"
+          />
+        ) : null}
         <div className="mt-1 flex flex-wrap items-end gap-2">
-          <FieldSelect label="Bukti" value={evidence} disabled={busy} onChange={(event) => onEvidence(evidenceOf(event.target.value))} wrapperClassName="w-full sm:w-44">
+          <FieldSelect
+            label="Bukti"
+            value={evidence}
+            disabled={busy}
+            onChange={(event) => onEvidence(evidenceOf(event.target.value))}
+            wrapperClassName="w-full sm:w-44"
+          >
             <option value="none">Tanpa bukti</option>
             <option value="receipt">Struk</option>
             <option value="board">Papan harga</option>
           </FieldSelect>
-          <Button type="button" variant="primary" disabled={busy} onClick={() => onDecide({ id: item.id, action: "approve", evidence })}>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy}
+            onClick={() => onDecide({ id: item.id, action: "approve", evidence })}
+          >
             {busyAction === "approve" ? "Memproses…" : "Terima"}
           </Button>
           <Button type="button" disabled={busy} aria-expanded={rejecting} onClick={() => setRejecting((open) => !open)}>
@@ -653,8 +853,17 @@ function PendingRow({ item, evidence, onEvidence, selected, onSelect, locked, on
               if (valid != null) onDecide({ id: item.id, action: "reject", note: valid })
             }}
           >
-            <FieldInput label="Catatan penolakan" maxLength={REJECT_NOTE_MAX} value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} wrapperClassName="flex-1" />
-            <Button type="submit" disabled={busy || validRejectNote(note) == null}>Kirim penolakan</Button>
+            <FieldInput
+              label="Catatan penolakan"
+              maxLength={REJECT_NOTE_MAX}
+              value={note}
+              disabled={busy}
+              onChange={(event) => setNote(event.target.value)}
+              wrapperClassName="flex-1"
+            />
+            <Button type="submit" disabled={busy || validRejectNote(note) == null}>
+              Kirim penolakan
+            </Button>
           </form>
         ) : null}
       </div>
@@ -685,9 +894,19 @@ function HistoryList({
   const [active, setActive] = useState<string | null>(null)
   return (
     <section className="flex flex-col gap-2">
-      <SectionHeader title={decision === "reviewed" ? "Diterima" : "Ditolak"} description={decision === "rejected" ? "Termasuk laporan yang ditarik setelah diterima." : undefined} />
+      <SectionHeader
+        title={decision === "reviewed" ? "Diterima" : "Ditolak"}
+        description={decision === "rejected" ? "Termasuk laporan yang ditarik setelah diterima." : undefined}
+      />
       {showEmpty && rows.length === 0 ? (
-        <StatusMessage tone="empty" title={decision === "reviewed" ? "Belum ada laporan yang diterima." : "Belum ada laporan yang ditolak atau ditarik."} />
+        <StatusMessage
+          tone="empty"
+          title={
+            decision === "reviewed"
+              ? "Belum ada laporan yang diterima."
+              : "Belum ada laporan yang ditolak atau ditarik."
+          }
+        />
       ) : null}
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
@@ -731,7 +950,17 @@ type HistoryRowProps = {
 }
 
 /** One decided report. Takedown exists only on accepted rows and needs a note. */
-export function HistoryRow({ row, busyAction, takedownOpen, note, onNote, onOpen, onCancel, onDecide, onReject }: HistoryRowProps) {
+export function HistoryRow({
+  row,
+  busyAction,
+  takedownOpen,
+  note,
+  onNote,
+  onOpen,
+  onCancel,
+  onDecide,
+  onReject,
+}: HistoryRowProps) {
   const busy = busyAction != null
   return (
     <Card padding="none" className="flex flex-col gap-1 px-4 py-3">
@@ -739,10 +968,15 @@ export function HistoryRow({ row, busyAction, takedownOpen, note, onNote, onOpen
         <ReportHeading commodityId={row.commodityId} price={row.price} />
         <Badge tone="neutral">{row.status === "reviewed" ? "Diterima" : "Ditolak"}</Badge>
       </div>
-      <p className="text-sm">{outletLabel(row.outlet)} · {placeText(row.placeCode)}</p>
+      <p className="text-sm">
+        {outletLabel(row.outlet)} · {placeText(row.placeCode)}
+      </p>
       <p className="text-sm text-slate">{decisionText(row)}</p>
       {row.status === "rejected" && row.reviewNote != null ? (
-        <p className="text-sm break-words"><span className="text-slate">Catatan: </span>{row.reviewNote}</p>
+        <p className="text-sm break-words">
+          <span className="text-slate">Catatan: </span>
+          {row.reviewNote}
+        </p>
       ) : null}
       {row.hasPhoto ? <AdminThumb id={row.id} onReject={onReject} /> : null}
       {row.status === "reviewed" ? (
@@ -756,13 +990,25 @@ export function HistoryRow({ row, busyAction, takedownOpen, note, onNote, onOpen
           }}
         >
           {takedownOpen ? (
-            <FieldInput label="Catatan penarikan" hint="Laporan akan hilang dari daftar publik." maxLength={REJECT_NOTE_MAX} value={note} disabled={busy} onChange={(event) => onNote(event.target.value)} wrapperClassName="flex-1" />
+            <FieldInput
+              label="Catatan penarikan"
+              hint="Laporan akan hilang dari daftar publik."
+              maxLength={REJECT_NOTE_MAX}
+              value={note}
+              disabled={busy}
+              onChange={(event) => onNote(event.target.value)}
+              wrapperClassName="flex-1"
+            />
           ) : null}
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || (takedownOpen && validRejectNote(note) == null)}>
               {busyAction === "takedown" ? "Memproses…" : takedownOpen ? "Tarik laporan" : "Tarik…"}
             </Button>
-            {takedownOpen ? <Button type="button" disabled={busy} onClick={onCancel}>Batal</Button> : null}
+            {takedownOpen ? (
+              <Button type="button" disabled={busy} onClick={onCancel}>
+                Batal
+              </Button>
+            ) : null}
           </div>
         </form>
       ) : null}
@@ -783,7 +1029,17 @@ type PendingTableProps = {
 }
 
 /** Desktop queue: one comparable row per report, details and rejection note on demand. */
-function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, locked, onReject, onDecide, inflight }: PendingTableProps) {
+function PendingTable({
+  items,
+  evidenceFor,
+  onEvidence,
+  selected,
+  onSelect,
+  locked,
+  onReject,
+  onDecide,
+  inflight,
+}: PendingTableProps) {
   const [open, setOpen] = useState<string | null>(null)
   const [note, setNote] = useState("")
   return (
@@ -792,14 +1048,30 @@ function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, lock
         <caption className="sr-only">Laporan menunggu tinjauan. Pilih baris untuk tindakan massal.</caption>
         <thead>
           <tr>
-            <th scope="col" className={thClass("start", "w-12 px-2")}><span className="sr-only">Pilih</span></th>
-            <th scope="col" className={thClass("start", "px-3")}>Komoditas</th>
-            <th scope="col" className={thClass("end", "px-3")}>Harga laporan</th>
-            <th scope="col" className={thClass("end", "px-3")}>PIHPS</th>
-            <th scope="col" className={thClass("end", "px-3")}>Selisih</th>
-            <th scope="col" className={thClass("start", "px-3")}>Lokasi</th>
-            <th scope="col" className={thClass("start", "px-3")}>Bukti</th>
-            <th scope="col" className={thClass("start", "px-3")}><span className="sr-only">Tindakan</span></th>
+            <th scope="col" className={thClass("start", "w-12 px-2")}>
+              <span className="sr-only">Pilih</span>
+            </th>
+            <th scope="col" className={thClass("start", "px-3")}>
+              Komoditas
+            </th>
+            <th scope="col" className={thClass("end", "px-3")}>
+              Harga laporan
+            </th>
+            <th scope="col" className={thClass("end", "px-3")}>
+              PIHPS
+            </th>
+            <th scope="col" className={thClass("end", "px-3")}>
+              Selisih
+            </th>
+            <th scope="col" className={thClass("start", "px-3")}>
+              Lokasi
+            </th>
+            <th scope="col" className={thClass("start", "px-3")}>
+              Bukti
+            </th>
+            <th scope="col" className={thClass("start", "px-3")}>
+              <span className="sr-only">Tindakan</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -818,24 +1090,46 @@ function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, lock
               <Fragment key={item.id}>
                 <tr className={isSelected ? selectedDetailRowClass : undefined}>
                   <td className={tdClass("start", "px-2 py-1")}>
-                    <Checkbox hideLabel label={`Pilih ${title}`} checked={isSelected} disabled={locked} onChange={(event) => onSelect(item.id, event.target.checked)} />
+                    <Checkbox
+                      hideLabel
+                      label={`Pilih ${title}`}
+                      checked={isSelected}
+                      disabled={locked}
+                      onChange={(event) => onSelect(item.id, event.target.checked)}
+                    />
                   </td>
                   <td className={tdClass("start", "px-3 font-semibold")}>
                     <span className="whitespace-nowrap">{commodityOf(item.commodityId)?.name ?? item.commodityId}</span>
-                    <span className="block whitespace-nowrap text-xs font-normal text-slate">{outletLabel(item.outlet)} · dilihat {formatDateShort(item.seenOn)}</span>
+                    <span className="block whitespace-nowrap text-xs font-normal text-slate">
+                      {outletLabel(item.outlet)} · dilihat {formatDateShort(item.seenOn)}
+                    </span>
                   </td>
-                  <td className={tdClass("end", "px-3 whitespace-nowrap font-semibold")}>{priceText(item.commodityId, item.price)}</td>
-                  <td className={tdClass("end", "px-3 whitespace-nowrap text-slate")}>{item.pihpsPrice == null ? "—" : priceText(item.commodityId, item.pihpsPrice)}</td>
+                  <td className={tdClass("end", "px-3 whitespace-nowrap font-semibold")}>
+                    {priceText(item.commodityId, item.price)}
+                  </td>
+                  <td className={tdClass("end", "px-3 whitespace-nowrap text-slate")}>
+                    {item.pihpsPrice == null ? "—" : priceText(item.commodityId, item.pihpsPrice)}
+                  </td>
                   <td className={tdClass("end", "px-3")}>
-                    {change == null ? <span className="text-slate">—</span>
-                      : <Comparison relation={pihpsRelation(change)}>{signedPct(change)}</Comparison>}
+                    {change == null ? (
+                      <span className="text-slate">—</span>
+                    ) : (
+                      <Comparison relation={pihpsRelation(change)}>{signedPct(change)}</Comparison>
+                    )}
                   </td>
                   <td className={tdClass("start", "min-w-44 px-3")}>
                     {placeByCode(item.placeCode)?.name ?? item.placeCode}
                     <span className="block text-xs text-slate">{provinces.get(item.placeCode.slice(0, 2)) ?? ""}</span>
                   </td>
                   <td className={tdClass("start", "px-3 py-1")}>
-                    <FieldSelect label={`Bukti untuk ${title}`} hideLabel value={evidenceFor(item.id)} disabled={busy} onChange={(event) => onEvidence(item.id, evidenceOf(event.target.value))} wrapperClassName="w-36">
+                    <FieldSelect
+                      label={`Bukti untuk ${title}`}
+                      hideLabel
+                      value={evidenceFor(item.id)}
+                      disabled={busy}
+                      onChange={(event) => onEvidence(item.id, evidenceOf(event.target.value))}
+                      wrapperClassName="w-36"
+                    >
                       <option value="none">Tanpa bukti</option>
                       <option value="receipt">Struk</option>
                       <option value="board">Papan harga</option>
@@ -843,10 +1137,23 @@ function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, lock
                   </td>
                   <td className={tdClass("start", "px-3 py-1")}>
                     <div className="flex justify-end gap-2 whitespace-nowrap">
-                      <Button type="button" variant="primary" aria-label={`Terima ${title}`} disabled={busy} onClick={() => onDecide({ id: item.id, action: "approve", evidence: evidenceFor(item.id) })}>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        aria-label={`Terima ${title}`}
+                        disabled={busy}
+                        onClick={() => onDecide({ id: item.id, action: "approve", evidence: evidenceFor(item.id) })}
+                      >
                         {busyAction === "approve" ? "Memproses…" : "Terima"}
                       </Button>
-                      <Button type="button" aria-label={`Tolak atau lihat rincian ${title}`} aria-expanded={isOpen} aria-controls={`rincian-${item.id}`} disabled={busy && !isOpen} onClick={toggle}>
+                      <Button
+                        type="button"
+                        aria-label={`Tolak atau lihat rincian ${title}`}
+                        aria-expanded={isOpen}
+                        aria-controls={`rincian-${item.id}`}
+                        disabled={busy && !isOpen}
+                        onClick={toggle}
+                      >
                         {busyAction === "reject" ? "Memproses…" : isOpen ? "Tutup" : "Tolak…"}
                       </Button>
                     </div>
@@ -865,8 +1172,18 @@ function PendingTable({ items, evidenceFor, onEvidence, selected, onSelect, lock
                           if (valid != null) onDecide({ id: item.id, action: "reject", note: valid })
                         }}
                       >
-                        <FieldInput label={`Catatan penolakan untuk ${title}`} maxLength={REJECT_NOTE_MAX} value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} wrapperClassName="flex-1" autoFocus />
-                        <Button type="submit" disabled={busy || validRejectNote(note) == null}>Kirim penolakan</Button>
+                        <FieldInput
+                          label={`Catatan penolakan untuk ${title}`}
+                          maxLength={REJECT_NOTE_MAX}
+                          value={note}
+                          disabled={busy}
+                          onChange={(event) => setNote(event.target.value)}
+                          wrapperClassName="flex-1"
+                          autoFocus
+                        />
+                        <Button type="submit" disabled={busy || validRejectNote(note) == null}>
+                          Kirim penolakan
+                        </Button>
                       </form>
                     </td>
                   </tr>
@@ -885,7 +1202,9 @@ export function PendingDetails({ item, onReject }: { item: AdminPendingItem; onR
   return (
     <div className="flex flex-col gap-1 text-sm">
       <p className="text-slate">{pihpsComparison(item)}</p>
-      <p className="text-slate">{item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}</p>
+      <p className="text-slate">
+        {item.alias ?? "Anonim"} · dikirim {formatHealthTime(item.submittedAt)}
+      </p>
       {item.photoExpired ? (
         <PendingPhotoExpired />
       ) : item.photoKey != null ? (

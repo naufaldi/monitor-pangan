@@ -8,18 +8,22 @@ export type PihpsFailureReason = typeof PihpsFailureReasonSchema.Type
 
 export const AdminPihpsStatusSchema = Schema.Struct({
   health: PihpsHealthSchema,
-  lastAttempt: Schema.NullOr(Schema.Struct({
-    at: Schema.String,
-    outcome: Schema.Literal("complete", "error"),
-    targetDate: Schema.NullOr(CivilDateSchema),
-    reason: Schema.NullOr(PihpsFailureReasonSchema),
-    rowsUpserted: Schema.Number,
-  })),
-  lastImport: Schema.NullOr(Schema.Struct({
-    at: Schema.String,
-    targetDate: Schema.NullOr(CivilDateSchema),
-    rowsUpserted: Schema.Number,
-  })),
+  lastAttempt: Schema.NullOr(
+    Schema.Struct({
+      at: Schema.String,
+      outcome: Schema.Literal("complete", "error"),
+      targetDate: Schema.NullOr(CivilDateSchema),
+      reason: Schema.NullOr(PihpsFailureReasonSchema),
+      rowsUpserted: Schema.Number,
+    }),
+  ),
+  lastImport: Schema.NullOr(
+    Schema.Struct({
+      at: Schema.String,
+      targetDate: Schema.NullOr(CivilDateSchema),
+      rowsUpserted: Schema.Number,
+    }),
+  ),
   unresolvedTradingDays: Schema.NullOr(Schema.Number),
 })
 

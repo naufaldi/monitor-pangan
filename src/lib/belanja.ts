@@ -8,25 +8,27 @@ const portions = [
   { id: "cabai-merah", step: 50, limit: 150 },
 ] as const
 
-type Item = typeof portions[number]["id"]
+type Item = (typeof portions)[number]["id"]
 export type BasketPrices = Partial<Record<Item, number | null>>
 
 function lineCost(price: number, amount: number) {
-  return Math.ceil(price * amount / 1000)
+  return Math.ceil((price * amount) / 1000)
 }
 
 export function planBasket(prices: BasketPrices) {
   const lines = portions.map(({ id, step, limit }) => {
     const price = prices[id]
     return {
-      id, step, limit,
+      id,
+      step,
+      limit,
       price: price != null && Number.isFinite(price) && price > 0 ? price : null,
       amount: 0,
       cost: 0,
     }
   })
   let remaining = budget
-  for (let round = 1; lines.some(line => round * line.step <= line.limit); round++) {
+  for (let round = 1; lines.some((line) => round * line.step <= line.limit); round++) {
     for (const line of lines) {
       const amount = round * line.step
       if (line.price === null || amount > line.limit) continue

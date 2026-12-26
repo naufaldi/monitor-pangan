@@ -14,7 +14,8 @@ const MAX_BODY = 4096
 const noStore = { "cache-control": "no-store" }
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { ...noStore, ...headers } })
-const empty = (headers: Record<string, string> = {}) => new Response(null, { status: 204, headers: { ...noStore, ...headers } })
+const empty = (headers: Record<string, string> = {}) =>
+  new Response(null, { status: 204, headers: { ...noStore, ...headers } })
 
 const LoginBodySchema = Schema.Struct({
   email: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(254)),
@@ -33,7 +34,10 @@ const login = Effect.fn("Admin.login")(function* (request: Request) {
   if (!isSameOrigin(request)) return json({ error: "forbidden_origin" }, 403)
   const auth = yield* AdminAuth
   if (auth.config == null || auth.limiter == null) {
-    yield* Effect.logError({ event: "admin_auth_unconfigured", missing: auth.limiter == null ? [...auth.missing, "ADMIN_LOGIN_LIMITER"] : auth.missing })
+    yield* Effect.logError({
+      event: "admin_auth_unconfigured",
+      missing: auth.limiter == null ? [...auth.missing, "ADMIN_LOGIN_LIMITER"] : auth.missing,
+    })
     return json({ error: "admin_unconfigured" }, 503)
   }
   const limiter = auth.limiter

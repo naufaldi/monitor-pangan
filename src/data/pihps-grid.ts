@@ -61,7 +61,9 @@ export const parsePihpsGrid = Effect.fn("Pihps.parseGrid")(function* (
     // Only documented missing values are absence. Malformed observations fail the source check.
     if (raw == null || (typeof raw === "string" && ["", "-"].includes(raw.trim()))) continue
     const price = yield* Schema.decodeUnknown(PihpsPrice)(parsePihpsNumber(raw)).pipe(
-      Effect.mapError(() => new PihpsDecodeError({ message: `Invalid PIHPS price for ${date}/${regionCode}/${commodityId}` })),
+      Effect.mapError(
+        () => new PihpsDecodeError({ message: `Invalid PIHPS price for ${date}/${regionCode}/${commodityId}` }),
+      ),
     )
     cells.push({ date, commodityId, regionCode, price })
   }

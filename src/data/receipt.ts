@@ -15,9 +15,15 @@ export function parseReceiptCredentials(id: unknown, fragment: string): ReceiptC
 
 export function receiptStatusLabel(status: ReportStatus): string {
   switch (status) {
-    case "pending": return "Menunggu tinjauan"
-    case "reviewed": return "Ditinjau"
-    case "rejected": return "Ditolak"
-    default: { const exhaustive: never = status; return exhaustive }
+    case "pending":
+      return "Menunggu tinjauan"
+    case "reviewed":
+      return "Ditinjau"
+    case "rejected":
+      return "Ditolak"
+    default: {
+      const exhaustive: never = status
+      return exhaustive
+    }
   }
 }

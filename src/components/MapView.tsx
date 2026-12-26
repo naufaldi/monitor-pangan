@@ -7,7 +7,10 @@ import { provinceFeatures } from "#/data/geo.ts"
 import type { PriceRow } from "#/data/provider.ts"
 import { PRICE_BANDS, provinceFill } from "#/lib/province-fill.ts"
 
-const indonesia: LatLngBoundsExpression = [[-11.5, 94], [6.5, 142]]
+const indonesia: LatLngBoundsExpression = [
+  [-11.5, 94],
+  [6.5, 142],
+]
 
 function FitIndonesia() {
   const map = useMapEvents({
@@ -27,14 +30,7 @@ type MapViewProps = {
 }
 
 /** Province choropleth colored by price vs the national average. */
-export function MapView({
-  snapshotKey,
-  prices,
-  average,
-  selectedCode,
-  onSelect,
-  readout,
-}: MapViewProps) {
+export function MapView({ snapshotKey, prices, average, selectedCode, onSelect, readout }: MapViewProps) {
   const byCode = new Map(prices.map((r) => [r.regionCode, r.price]))
   const selectedRef = useRef(selectedCode)
   selectedRef.current = selectedCode
@@ -61,7 +57,8 @@ export function MapView({
         className="z-0 aspect-[2.25] min-h-52 w-full"
         style={{
           backgroundColor: "var(--color-water)",
-          backgroundImage: "linear-gradient(color-mix(in srgb, var(--color-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 8%, transparent) 1px, transparent 1px)",
+          backgroundImage:
+            "linear-gradient(color-mix(in srgb, var(--color-ink) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 8%, transparent) 1px, transparent 1px)",
           backgroundSize: "2.5rem 2.5rem",
         }}
       >
@@ -76,7 +73,7 @@ export function MapView({
           key={snapshotKey}
           data={provinceFeatures() as never}
           style={(feature) => {
-            const code = feature?.properties["code"] as string | undefined
+            const code = feature?.properties.code as string | undefined
             const price = code != null ? byCode.get(code) : undefined
             const selected = code === selectedCode
             const fill = provinceFill(price, average)
@@ -88,8 +85,8 @@ export function MapView({
             }
           }}
           onEachFeature={(feature, layer: Layer) => {
-            const code = feature?.properties["code"] as string | undefined
-            const name = feature?.properties["name"] as string | undefined
+            const code = feature?.properties.code as string | undefined
+            const name = feature?.properties.name as string | undefined
             if (code == null) return
             const path = layer as Path
             layer.on("click", () => onSelect(code))
@@ -104,25 +101,25 @@ export function MapView({
               })
             })
             const price = byCode.get(code)
-            layer.bindTooltip(
-              price == null ? `${name ?? code} · tidak ada data` : (name ?? code),
-              { sticky: true },
-            )
+            layer.bindTooltip(price == null ? `${name ?? code} · tidak ada data` : (name ?? code), { sticky: true })
           }}
         />
       </MapContainer>
-      {readout != null ? <div ref={readoutRef} className="border-t border-hairline px-4 py-3 lg:hidden">{readout}</div> : null}
+      {readout != null ? (
+        <div ref={readoutRef} className="border-t border-hairline px-4 py-3 lg:hidden">
+          {readout}
+        </div>
+      ) : null}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-hairline px-4 py-2 text-xs text-slate">
         <li className="w-full font-semibold">Harga vs nasional</li>
-        {average != null && average > 0 && PRICE_BANDS.map((band) => (
-          <li key={band.label} className="flex items-center gap-1.5">
-            <span
-              className="inline-block h-3 w-3 rounded-sm"
-              style={{ backgroundColor: band.color }}
-            />
-            {band.label}
-          </li>
-        ))}
+        {average != null &&
+          average > 0 &&
+          PRICE_BANDS.map((band) => (
+            <li key={band.label} className="flex items-center gap-1.5">
+              <span className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: band.color }} />
+              {band.label}
+            </li>
+          ))}
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-plot-gap" />
           Tidak ada data

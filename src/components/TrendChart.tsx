@@ -170,14 +170,12 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
   const padL = axisInset(ticks.map((tick) => formatAxisPrice(tick)))
   const innerW = width - padL - padR
   const innerH = viewHeight - padT - padB
-  const xFor = (index: number) =>
-    dates.length <= 1 ? padL + innerW / 2 : padL + (index / (dates.length - 1)) * innerW
+  const xFor = (index: number) => (dates.length <= 1 ? padL + innerW / 2 : padL + (index / (dates.length - 1)) * innerW)
   const yForInner = (price: number) => padT + (1 - (price - min) / (max - min)) * innerH
 
   const kept = decimatedIndices(dates.length)
   const nationalRuns = lineRuns(dates, kept, nationalByDate, xFor, yForInner)
-  const selectedRuns =
-    selectedByDate == null ? null : lineRuns(dates, kept, selectedByDate, xFor, yForInner)
+  const selectedRuns = selectedByDate == null ? null : lineRuns(dates, kept, selectedByDate, xFor, yForInner)
 
   const baseY = viewHeight - padB
   const lastNationalPoint = national.length > 0 ? national[national.length - 1]! : null
@@ -233,9 +231,10 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
 
   const compactAxis = dates.length > 62
   const maxDateLabels = width < 500 ? 3 : 5
-  const tickFractions = dates.length <= maxDateLabels
-    ? dates.map((_, i) => i / Math.max(dates.length - 1, 1))
-    : Array.from({ length: maxDateLabels }, (_, i) => i / (maxDateLabels - 1))
+  const tickFractions =
+    dates.length <= maxDateLabels
+      ? dates.map((_, i) => i / Math.max(dates.length - 1, 1))
+      : Array.from({ length: maxDateLabels }, (_, i) => i / (maxDateLabels - 1))
   const labelIndices = [...new Set(tickFractions.map((f) => Math.round(f * (dates.length - 1))))].sort((a, b) => a - b)
 
   const summary = dual
@@ -287,13 +286,25 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
             return
           }
           const step =
-            event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : event.key === "Home" ? -Infinity : event.key === "End" ? Infinity : 0
+            event.key === "ArrowLeft"
+              ? -1
+              : event.key === "ArrowRight"
+                ? 1
+                : event.key === "Home"
+                  ? -Infinity
+                  : event.key === "End"
+                    ? Infinity
+                    : 0
           if (step === 0) return
           event.preventDefault()
           setActive((prev) => {
             const base = prev?.index ?? (step > 0 ? -1 : dates.length)
             const next =
-              step === -Infinity ? 0 : step === Infinity ? dates.length - 1 : Math.min(Math.max(base + step, 0), dates.length - 1)
+              step === -Infinity
+                ? 0
+                : step === Infinity
+                  ? dates.length - 1
+                  : Math.min(Math.max(base + step, 0), dates.length - 1)
             return { index: next, series: prev?.series ?? "nasional" }
           })
         }}
@@ -302,7 +313,14 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
           const y = yForInner(tick)
           return (
             <g key={tick}>
-              <line x1={padL} x2={width - padR} y1={y} y2={y} style={{ stroke: "var(--color-hairline)" }} strokeWidth={1} />
+              <line
+                x1={padL}
+                x2={width - padR}
+                y1={y}
+                y2={y}
+                style={{ stroke: "var(--color-hairline)" }}
+                strokeWidth={1}
+              />
               <text
                 x={padL - 8}
                 y={y + 4}
@@ -377,10 +395,16 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
         {labelIndices.map((pointIndex) => {
           const date = dates[pointIndex]!
           const x = xFor(pointIndex)
-          const anchor =
-            pointIndex === 0 ? "start" : pointIndex === dates.length - 1 ? "end" : "middle"
+          const anchor = pointIndex === 0 ? "start" : pointIndex === dates.length - 1 ? "end" : "middle"
           return (
-            <text key={date} x={x} y={viewHeight - 8} textAnchor={anchor} fontSize={11} style={{ fill: "var(--color-slate)" }}>
+            <text
+              key={date}
+              x={x}
+              y={viewHeight - 8}
+              textAnchor={anchor}
+              fontSize={11}
+              style={{ fill: "var(--color-slate)" }}
+            >
               {series.range.resolution === "month" || compactAxis ? formatMonthYear(date) : formatDateShort(date)}
             </text>
           )
@@ -397,12 +421,31 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
               strokeDasharray="4 3"
             />
             {activeNational != null ? (
-              <circle cx={activeX} cy={yForInner(activeNational)} r={5} style={{ fill: "var(--color-paper)", stroke: "var(--color-ink)" }} strokeWidth={2.5} />
+              <circle
+                cx={activeX}
+                cy={yForInner(activeNational)}
+                r={5}
+                style={{ fill: "var(--color-paper)", stroke: "var(--color-ink)" }}
+                strokeWidth={2.5}
+              />
             ) : null}
             {dual && activeSelected != null ? (
-              <circle cx={activeX} cy={yForInner(activeSelected)} r={5} style={{ fill: "var(--color-paper)", stroke: "var(--color-ember)" }} strokeWidth={2.5} />
+              <circle
+                cx={activeX}
+                cy={yForInner(activeSelected)}
+                r={5}
+                style={{ fill: "var(--color-paper)", stroke: "var(--color-ember)" }}
+                strokeWidth={2.5}
+              />
             ) : null}
-            <rect x={tooltipX} y={tooltipY} width={tooltipW} height={tooltipH} rx={8} style={{ fill: "var(--color-ink)" }} />
+            <rect
+              x={tooltipX}
+              y={tooltipY}
+              width={tooltipW}
+              height={tooltipH}
+              rx={8}
+              style={{ fill: "var(--color-ink)" }}
+            />
             <text
               x={tooltipX + 12}
               y={tooltipY + 18}
@@ -420,7 +463,9 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
               style={{ fill: "var(--color-paper)" }}
               className="tabular-nums"
             >
-              {activeNational == null ? `${seriesLabel("nasional")}: tidak ada data` : `${seriesLabel("nasional")} ${formatPrice(activeNational, series.unit)}`}
+              {activeNational == null
+                ? `${seriesLabel("nasional")}: tidak ada data`
+                : `${seriesLabel("nasional")} ${formatPrice(activeNational, series.unit)}`}
             </text>
             {dual ? (
               <text
@@ -431,18 +476,14 @@ export function TrendChart({ series, height = 260 }: TrendChartProps) {
                 style={{ fill: "var(--color-paper)" }}
                 className="tabular-nums"
               >
-                {activeSelected == null ? `${seriesLabel("provinsi")}: tidak ada data` : `${seriesLabel("provinsi")} ${formatPrice(activeSelected, series.unit)}`}
+                {activeSelected == null
+                  ? `${seriesLabel("provinsi")}: tidak ada data`
+                  : `${seriesLabel("provinsi")} ${formatPrice(activeSelected, series.unit)}`}
               </text>
             ) : null}
           </g>
         ) : null}
-        <rect
-          x={padL}
-          y={padT}
-          width={innerW}
-          height={innerH}
-          fill="transparent"
-        />
+        <rect x={padL} y={padT} width={innerW} height={innerH} fill="transparent" />
       </svg>
       <p className="tabular-nums px-1 pt-2 text-xs text-slate">
         {formatDateShort(series.range.from)} – {formatDateShort(series.range.to)} · {unitLabel(series.unit)}

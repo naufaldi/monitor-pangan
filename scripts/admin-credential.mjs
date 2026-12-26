@@ -23,7 +23,9 @@ const finish = (password) => {
 if (process.argv.includes("--stdin")) {
   let input = ""
   process.stdin.setEncoding("utf8")
-  process.stdin.on("data", (chunk) => { input += chunk })
+  process.stdin.on("data", (chunk) => {
+    input += chunk
+  })
   process.stdin.on("end", () => finish(input.replace(/\r?\n$/, "")))
 } else {
   if (!process.stdin.isTTY) fail("run in an interactive terminal, or pass --stdin")
@@ -37,8 +39,10 @@ if (process.argv.includes("--stdin")) {
       next(answer)
     })
   }
-  ask("Kata sandi admin: ", (first) => ask("Ulangi kata sandi: ", (second) => {
-    if (first !== second) fail("passwords do not match")
-    finish(first)
-  }))
+  ask("Kata sandi admin: ", (first) =>
+    ask("Ulangi kata sandi: ", (second) => {
+      if (first !== second) fail("passwords do not match")
+      finish(first)
+    }),
+  )
 }

@@ -90,7 +90,10 @@ it.effect("pins stay on one outlet and one place", () =>
     ]
     assert.deepStrictEqual(pins(rows, "pasar", "beras"), [{ placeCode: "3273", count: 2 }])
     assert.deepStrictEqual(pins(rows, "ritel", "beras"), [{ placeCode: "3274", count: 1 }])
-    assert.deepStrictEqual(pins(rows, "pasar", null).map((pin) => pin.placeCode), ["3273", "3275"])
+    assert.deepStrictEqual(
+      pins(rows, "pasar", null).map((pin) => pin.placeCode),
+      ["3273", "3275"],
+    )
   }),
 )
 
@@ -143,12 +146,7 @@ it.effect("a province median is unweighted by report count", () =>
 
 it.effect("four city medians round the two middle values", () =>
   Effect.sync(() => {
-    const rows = [
-      report("3201", 10000),
-      report("3274", 13020),
-      report("3275", 14040),
-      report("3273", 16000),
-    ]
+    const rows = [report("3201", 10000), report("3274", 13020), report("3275", 14040), report("3273", 16000)]
     const rollup = provinceRollup(rows, "32", "beras", "pasar", names)
     assert.strictEqual(rollup.kind, "median")
     if (rollup.kind !== "median") return
@@ -170,12 +168,7 @@ it.effect("no commodity lists cities and counts without a price", () =>
 
 it.effect("ritel prices do not move the pasar median", () =>
   Effect.sync(() => {
-    const rows = [
-      report("3274", 13000),
-      report("3275", 14500),
-      report("3273", 16500),
-      report("3273", 90000, "ritel"),
-    ]
+    const rows = [report("3274", 13000), report("3275", 14500), report("3273", 16500), report("3273", 90000, "ritel")]
     const rollup = provinceRollup(rows, "32", "beras", "pasar", names)
     assert.strictEqual(rollup.kind, "median")
     if (rollup.kind !== "median") return
@@ -249,9 +242,7 @@ it.effect("fitted photos cap the long edge at 1600 and a re-encoded jpeg has no 
     assert.deepStrictEqual(fittedSize(3200, 1600), { width: 1600, height: 800 })
     assert.deepStrictEqual(fittedSize(800, 600), { width: 800, height: 600 })
     assert.deepStrictEqual(fittedSize(1000, 4000), { width: 400, height: 1600 })
-    const exif = Uint8Array.from([
-      0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xd9,
-    ])
+    const exif = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0xff, 0xd9])
     const clean = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])
     assert.strictEqual(jpegHasExif(exif), true)
     assert.strictEqual(jpegHasExif(clean), false)

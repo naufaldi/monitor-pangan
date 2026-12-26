@@ -11,7 +11,14 @@ export type PreviousSnapshot =
 export type NoPairReason = "earliest" | "missing" | "failed" | "sample"
 
 export type SurveyChange =
-  | { kind: "pair"; prevDate: string; rp: number; pct: number; direction: TrendDirection; coverage: { now: number; prev: number } }
+  | {
+      kind: "pair"
+      prevDate: string
+      rp: number
+      pct: number
+      direction: TrendDirection
+      coverage: { now: number; prev: number }
+    }
   | { kind: "pending"; prevDate: string }
   | { kind: "none"; reason: NoPairReason; prevDate: string | null }
 
@@ -23,9 +30,10 @@ export function previousSurveyDate(dates: readonly string[], chosen: string): st
 }
 
 function scopePrice(snapshot: Snapshot, regionCode: string | null): number | null {
-  const price = regionCode == null
-    ? snapshot.nationalAvg
-    : snapshot.rows.find((row) => row.regionCode === regionCode)?.price ?? null
+  const price =
+    regionCode == null
+      ? snapshot.nationalAvg
+      : (snapshot.rows.find((row) => row.regionCode === regionCode)?.price ?? null)
   return price != null && Number.isFinite(price) && price > 0 ? price : null
 }
 
@@ -43,13 +51,20 @@ export function surveyChange(
     case "none":
       return { kind: "none", reason: isOfficial(current.date) ? "earliest" : "sample", prevDate: null }
     case "loading":
-      return isOfficial(current.date) ? { kind: "pending", prevDate: previous.date } : { kind: "none", reason: "sample", prevDate: previous.date }
+      return isOfficial(current.date)
+        ? { kind: "pending", prevDate: previous.date }
+        : { kind: "none", reason: "sample", prevDate: previous.date }
     case "error":
       return { kind: "none", reason: isOfficial(current.date) ? "failed" : "sample", prevDate: previous.date }
     case "ready": {
       const prev = previous.snapshot
-      if (!isOfficial(current.date) || !isOfficial(prev.date)) return { kind: "none", reason: "sample", prevDate: prev.date }
-      if (prev.date >= current.date || prev.commodity.id !== current.commodity.id || prev.commodity.unit !== current.commodity.unit) {
+      if (!isOfficial(current.date) || !isOfficial(prev.date))
+        return { kind: "none", reason: "sample", prevDate: prev.date }
+      if (
+        prev.date >= current.date ||
+        prev.commodity.id !== current.commodity.id ||
+        prev.commodity.unit !== current.commodity.unit
+      ) {
         return { kind: "none", reason: "failed", prevDate: prev.date }
       }
       const now = scopePrice(current, regionCode)
@@ -57,7 +72,14 @@ export function surveyChange(
       if (now == null || before == null) return { kind: "none", reason: "missing", prevDate: prev.date }
       const rp = now - before
       const pct = (rp / before) * 100
-      return { kind: "pair", prevDate: prev.date, rp, pct, direction: trendDirection(pct), coverage: { now: current.pricedCount, prev: prev.pricedCount } }
+      return {
+        kind: "pair",
+        prevDate: prev.date,
+        rp,
+        pct,
+        direction: trendDirection(pct),
+        coverage: { now: current.pricedCount, prev: prev.pricedCount },
+      }
     }
     default: {
       const _exhaustive: never = previous

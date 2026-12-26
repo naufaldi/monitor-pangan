@@ -29,36 +29,44 @@ it.effect("paints up, down, flat, and gap nodes differently", () =>
   }),
 )
 
-it.effect("draws every node when they have room and thins a dense series to ends, extrema, gaps, and the active node", () =>
-  Effect.sync(() => {
-    const roomy = seriesMarks(
-      ["d0", "d1", "d2", "d3", "d4"],
-      new Map([
-        ["d0", 10],
-        ["d1", 11],
-        ["d2", 12],
-        ["d3", 13],
-        ["d4", 12],
-      ]),
-    )
-    assert.deepStrictEqual(
-      plottedIndices(roomy, (index) => index * 20, null),
-      [0, 1, 2, 3, 4],
-    )
+it.effect(
+  "draws every node when they have room and thins a dense series to ends, extrema, gaps, and the active node",
+  () =>
+    Effect.sync(() => {
+      const roomy = seriesMarks(
+        ["d0", "d1", "d2", "d3", "d4"],
+        new Map([
+          ["d0", 10],
+          ["d1", 11],
+          ["d2", 12],
+          ["d3", 13],
+          ["d4", 12],
+        ]),
+      )
+      assert.deepStrictEqual(
+        plottedIndices(roomy, (index) => index * 20, null),
+        [0, 1, 2, 3, 4],
+      )
 
-    const dense = seriesMarks(
-      ["d0", "d1", "d2", "d3", "d4", "d5"],
-      new Map([
-        ["d0", 10],
-        ["d1", 11],
-        ["d3", 12],
-        ["d4", 13],
-        ["d5", 11],
-      ]),
-    )
-    assert.deepStrictEqual(plottedIndices(dense, (index) => index * 4, null), [0, 2, 4, 5])
-    assert.deepStrictEqual(plottedIndices(dense, (index) => index * 4, 1), [0, 1, 2, 4, 5])
-  }),
+      const dense = seriesMarks(
+        ["d0", "d1", "d2", "d3", "d4", "d5"],
+        new Map([
+          ["d0", 10],
+          ["d1", 11],
+          ["d3", 12],
+          ["d4", 13],
+          ["d5", 11],
+        ]),
+      )
+      assert.deepStrictEqual(
+        plottedIndices(dense, (index) => index * 4, null),
+        [0, 2, 4, 5],
+      )
+      assert.deepStrictEqual(
+        plottedIndices(dense, (index) => index * 4, 1),
+        [0, 1, 2, 4, 5],
+      )
+    }),
 )
 
 it.effect("formats axis prices as grouped rupiah that fit inside the chart inset", () =>

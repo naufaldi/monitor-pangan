@@ -24,10 +24,7 @@ export function timeframeById(id: string): TimeframeChip | undefined {
 }
 
 /** Last N live dates already in the series — no invented calendar days. */
-export function windowRange(
-  dates: string[],
-  days: number,
-): { from: string; to: string } {
+export function windowRange(dates: string[], days: number): { from: string; to: string } {
   if (dates.length === 0) return { from: "", to: "" }
   const window = dates.slice(-days)
   return { from: window[0] ?? "", to: dates[dates.length - 1] ?? "" }

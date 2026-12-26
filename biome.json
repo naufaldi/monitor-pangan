@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}", "!**/*.gen.ts", "!data", "!public"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineEnding": "lf", "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "asNeeded" } },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "useExhaustiveDependencies": { "level": "error", "options": { "reportUnnecessaryDependencies": false } }
+      },
+      "style": { "noNonNullAssertion": "off", "useTemplate": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/components/AdminDesk.tsx", "src/components/PihpsAdminPanel.tsx"],
+      "linter": { "rules": { "correctness": { "useExhaustiveDependencies": "info" } } }
+    },
+    {
+      "includes": [
+        "packages/ui/src/field.tsx",
+        "packages/ui/src/listbox.tsx",
+        "packages/ui/src/segmented.tsx",
+        "src/components/DatePicker.tsx",
+        "src/components/DayaBeliTable.tsx",
+        "src/components/TrendChart.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noAriaHiddenOnFocusable": "info",
+            "noNoninteractiveElementToInteractiveRole": "info",
+            "noNoninteractiveTabindex": "info",
+            "noStaticElementInteractions": "info",
+            "noSvgWithoutTitle": "info",
+            "useAriaPropsSupportedByRole": "info",
+            "useSemanticElements": "info"
+          },
+          "suspicious": { "noArrayIndexKey": "info" }
+        }
+      }
+    }
+  ]
+}

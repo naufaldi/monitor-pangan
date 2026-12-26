@@ -16,10 +16,13 @@ const getJson = Effect.fn("PriceApi.getJson")(function* (url: string, fetcher: t
     try: (signal) => fetcher(url, { signal, headers: { accept: "application/json" } }),
     catch: requestError,
   })
-  if (!response.ok) return yield* Effect.fail(new PriceFetchError({
-    kind: response.status === 503 ? "coverage" : "request",
-    message: `HTTP ${response.status}`,
-  }))
+  if (!response.ok)
+    return yield* Effect.fail(
+      new PriceFetchError({
+        kind: response.status === 503 ? "coverage" : "request",
+        message: `HTTP ${response.status}`,
+      }),
+    )
   return yield* Effect.tryPromise({ try: () => response.json() as Promise<unknown>, catch: requestError })
 })
 
@@ -29,13 +32,22 @@ export const fetchSnapshot = Effect.fn("PriceApi.snapshot")(function* (
   commodityId: string,
   fetcher: typeof fetch = fetch,
 ) {
-  const query = yield* Schema.decodeUnknown(SnapshotQuerySchema)({ date, commodityId }).pipe(Effect.mapError(requestError))
-  const json = yield* getJson(`/api/snapshot?${new URLSearchParams({ date: query.date, commodity: query.commodityId })}`, fetcher)
+  const query = yield* Schema.decodeUnknown(SnapshotQuerySchema)({ date, commodityId }).pipe(
+    Effect.mapError(requestError),
+  )
+  const json = yield* getJson(
+    `/api/snapshot?${new URLSearchParams({ date: query.date, commodity: query.commodityId })}`,
+    fetcher,
+  )
   const snapshot = yield* Schema.decodeUnknown(CanonicalSnapshotSchema)(json).pipe(Effect.mapError(requestError))
   if (snapshot.date !== date || snapshot.commodity.id !== commodityId) {
     return yield* Effect.fail(requestError("Snapshot does not match the requested date and commodity"))
   }
-  const result: Snapshot = { ...snapshot, commodity: { ...snapshot.commodity }, rows: snapshot.rows.map((row) => ({ ...row })) }
+  const result: Snapshot = {
+    ...snapshot,
+    commodity: { ...snapshot.commodity },
+    rows: snapshot.rows.map((row) => ({ ...row })),
+  }
   return result
 })
 
@@ -49,7 +61,11 @@ export const fetchTrend = Effect.fn("PriceApi.trend")(function* (
   fetcher: typeof fetch = fetch,
 ) {
   const query = yield* Schema.decodeUnknown(TrendPageQuerySchema)({
-    commodityId, ...(regionCode ? { regionCode } : {}), from: range.from, to: range.to, limit: 1000,
+    commodityId,
+    ...(regionCode ? { regionCode } : {}),
+    from: range.from,
+    to: range.to,
+    limit: 1000,
   }).pipe(Effect.mapError(requestError))
   const national: TrendSeries["national"] = []
   const selected: TrendSeries["selected"] = regionCode ? [] : null
@@ -58,13 +74,20 @@ export const fetchTrend = Effect.fn("PriceApi.trend")(function* (
     const params = new URLSearchParams({
       commodity: query.commodityId,
       ...(query.regionCode ? { region: query.regionCode } : {}),
-      from: query.from, to: query.to, ...(cursor ? { cursor } : {}), limit: String(query.limit),
+      from: query.from,
+      to: query.to,
+      ...(cursor ? { cursor } : {}),
+      limit: String(query.limit),
     })
     const json = yield* getJson(`/api/trend?${params}`, fetcher)
     const page = yield* Schema.decodeUnknown(TrendPageSchema)(json).pipe(Effect.mapError(requestError))
-    if ((page.selected == null) !== (selected == null) ||
-      page.national.some((point) => point.date < query.from || point.date > query.to || (cursor != null && point.date <= cursor)) ||
-      (page.nextCursor != null && cursor != null && page.nextCursor <= cursor)) {
+    if (
+      (page.selected == null) !== (selected == null) ||
+      page.national.some(
+        (point) => point.date < query.from || point.date > query.to || (cursor != null && point.date <= cursor),
+      ) ||
+      (page.nextCursor != null && cursor != null && page.nextCursor <= cursor)
+    ) {
       return yield* Effect.fail(requestError("Trend page does not advance within the requested range"))
     }
     national.push(...page.national.map((point) => ({ ...point })))
@@ -74,7 +97,15 @@ export const fetchTrend = Effect.fn("PriceApi.trend")(function* (
       const first = national[0]
       const last = national.at(-1)
       const changePct = first == null || last == null ? 0 : ((last.price - first.price) / first.price) * 100
-      const series: TrendSeries = { commodity, unit: commodity.unit, national, selected, changePct, direction: trendDirection(changePct), range }
+      const series: TrendSeries = {
+        commodity,
+        unit: commodity.unit,
+        national,
+        selected,
+        changePct,
+        direction: trendDirection(changePct),
+        range,
+      }
       return series
     }
     cursor = page.nextCursor

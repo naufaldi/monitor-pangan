@@ -11,12 +11,14 @@ type PriceAmountProps = {
 export function PriceAmount({ amount, unit, size = "board" }: PriceAmountProps) {
   const currency = amount.match(/^Rp\s*/)?.[0]
   return (
-    <span className={cn(
-      "inline-flex max-w-full flex-wrap items-baseline justify-center gap-x-1 font-price leading-tight font-bold tabular-nums",
-      size === "compact" && "text-xl",
-      size === "board" && "text-2xl sm:text-[2.1875rem]",
-      size === "hero" && "text-4xl @xl:text-5xl",
-    )}>
+    <span
+      className={cn(
+        "inline-flex max-w-full flex-wrap items-baseline justify-center gap-x-1 font-price leading-tight font-bold tabular-nums",
+        size === "compact" && "text-xl",
+        size === "board" && "text-2xl sm:text-[2.1875rem]",
+        size === "hero" && "text-4xl @xl:text-5xl",
+      )}
+    >
       <span className="min-w-0 wrap-anywhere">
         {currency && <span className="text-[0.62em]">{currency}</span>}
         {amount.slice(currency?.length ?? 0)}
@@ -53,7 +55,20 @@ type PriceTagProps = {
 }
 
 /** Market-style price tag: one current price per unit, the change, and when it was observed. */
-export function PriceTag({ label, heading, amount, unit, change, meta, art, stub, notice, footer, className, ...rest }: PriceTagProps) {
+export function PriceTag({
+  label,
+  heading,
+  amount,
+  unit,
+  change,
+  meta,
+  art,
+  stub,
+  notice,
+  footer,
+  className,
+  ...rest
+}: PriceTagProps) {
   return (
     <section
       aria-label={rest["aria-label"]}
@@ -68,10 +83,7 @@ export function PriceTag({ label, heading, amount, unit, change, meta, art, stub
           {notice != null ? <p className="mb-3 text-sm text-slate">{notice}</p> : null}
           <div className="flex items-start gap-4">
             {art != null ? (
-              <div
-                aria-hidden="true"
-                className="grid w-1/4 max-w-36 shrink-0 place-items-center self-center"
-              >
+              <div aria-hidden="true" className="grid w-1/4 max-w-36 shrink-0 place-items-center self-center">
                 {art}
               </div>
             ) : null}

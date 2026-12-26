@@ -3,7 +3,8 @@ import type { PihpsHealth } from "#/data/health-schema.ts"
 
 export const PENDING_PHOTO_EXPIRED_TITLE = "Foto kedaluwarsa."
 
-export const PENDING_PHOTO_EXPIRED_BODY = "Foto bukti hanya disimpan 30 hari sejak laporan dikirim. Laporan tetap bisa diterima atau ditolak tanpa foto."
+export const PENDING_PHOTO_EXPIRED_BODY =
+  "Foto bukti hanya disimpan 30 hari sejak laporan dikirim. Laporan tetap bisa diterima atau ditolak tanpa foto."
 
 export type SignedOutNotice = "expired" | "signedOut" | "unavailable" | null
 

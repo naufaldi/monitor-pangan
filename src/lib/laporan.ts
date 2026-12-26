@@ -65,11 +65,7 @@ export type PlacePin = {
 }
 
 /** One pin per kab/kota. Rows from the other outlet never count. */
-export function pins(
-  rows: readonly PublicReport[],
-  outlet: Outlet,
-  commodityId: string | null,
-): readonly PlacePin[] {
+export function pins(rows: readonly PublicReport[], outlet: Outlet, commodityId: string | null): readonly PlacePin[] {
   const counts = new Map<string, number>()
   for (const row of rows) {
     if (row.outlet !== outlet) continue
@@ -135,9 +131,7 @@ export function provinceRollup(
   outlet: Outlet,
   nameOf: (placeCode: string) => string,
 ): ProvinceOutletRollup {
-  const inProvince = rows.filter(
-    (row) => row.outlet === outlet && row.placeCode.startsWith(provinceCode),
-  )
+  const inProvince = rows.filter((row) => row.outlet === outlet && row.placeCode.startsWith(provinceCode))
   const priced = commodityId == null ? inProvince : inProvince.filter((row) => row.commodityId === commodityId)
   const cities = groupCities(priced, nameOf)
   const reportCount = priced.length

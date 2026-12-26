@@ -14,7 +14,8 @@ export type BulkTarget = { readonly id: string; readonly evidence: Evidence }
  * conflict: it changed to something else, so nothing was applied. uncertain: no reliable answer, safe to retry
  * because the server treats a repeated decision as a no-op. skipped: not sent because the session ended.
  */
-export type BulkOutcome = "approved" | "rejected" | "unchanged" | "conflict" | "missing" | "uncertain" | "refused" | "skipped"
+export type BulkOutcome =
+  "approved" | "rejected" | "unchanged" | "conflict" | "missing" | "uncertain" | "refused" | "skipped"
 
 export type BulkResult = { readonly id: string; readonly outcome: BulkOutcome }
 export type BulkRun = { readonly results: readonly BulkResult[]; readonly sessionExpired: boolean }
@@ -25,7 +26,12 @@ export type BulkState =
   | { readonly phase: "reason" }
   | { readonly phase: "confirm"; readonly action: BulkAction; readonly targets: readonly BulkTarget[] }
   | { readonly phase: "running"; readonly action: BulkAction; readonly targets: readonly BulkTarget[] }
-  | { readonly phase: "done"; readonly action: BulkAction; readonly targets: readonly BulkTarget[]; readonly run: BulkRun }
+  | {
+      readonly phase: "done"
+      readonly action: BulkAction
+      readonly targets: readonly BulkTarget[]
+      readonly run: BulkRun
+    }
 
 export type BulkLock = {
   /** No new decision, selection, filter change or status refresh may start. */
@@ -52,7 +58,11 @@ export function bulkLock(state: BulkState): BulkLock {
   }
 }
 
-export type BulkSnapshot = { readonly bulk: BulkState; readonly labels: Readonly<Record<string, string>>; readonly stopped: boolean }
+export type BulkSnapshot = {
+  readonly bulk: BulkState
+  readonly labels: Readonly<Record<string, string>>
+  readonly stopped: boolean
+}
 
 /**
  * One batch owner per signed-in session, created by the admin route. The desk drives it; the route reads it to
@@ -136,7 +146,8 @@ export const runBulk = (
       }
       const outcome = yield* post(bulkBody(target, action)).pipe(
         Effect.match({
-          onSuccess: (result): BulkOutcome => (result.changed ? (action.kind === "approve" ? "approved" : "rejected") : "unchanged"),
+          onSuccess: (result): BulkOutcome =>
+            result.changed ? (action.kind === "approve" ? "approved" : "rejected") : "unchanged",
           onFailure: (failure): BulkOutcome => {
             const status = failure instanceof LaporanClientError ? failure.status : 0
             if (status === 401) {

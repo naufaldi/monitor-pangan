@@ -24,14 +24,18 @@ it.effect("only listed, priced survey dates extend the chart and latest price", 
     })
     assert.strictEqual(latestLiveDate(), "2026-09-24")
     const series = provider.trend("beras", "31", { from: "2026-09-23", to: "2026-09-28" })
-    assert.deepStrictEqual(series.national, [{ date: "2026-09-23", price: 15000 }, { date: "2026-09-24", price: 16500 }])
+    assert.deepStrictEqual(series.national, [
+      { date: "2026-09-23", price: 15000 },
+      { date: "2026-09-24", price: 16500 },
+    ])
     assert.deepStrictEqual(series.selected, [{ date: "2026-09-23", price: 15000 }])
     assert.strictEqual(series.changePct, 10)
     assert.strictEqual(series.direction, "up")
-  }).pipe(Effect.ensuring(Effect.sync(clearFreshPrices))))
+  }).pipe(Effect.ensuring(Effect.sync(clearFreshPrices))),
+)
 
 it.effect("invalid fresh observations become missing rows in schema-valid snapshots", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     for (const price of [0, -100, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
       applyFreshPrices({
         latestDate: "2026-09-28",
@@ -45,10 +49,11 @@ it.effect("invalid fresh observations become missing rows in schema-valid snapsh
       assert.strictEqual(isSnapshotLoaded("2026-09-28", "beras"), false)
       yield* decodeSnapshot(snapshot)
     }
-  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))))
+  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))),
+)
 
 it.effect("an invalid fresh cell does not discard valid provincial observations", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     applyFreshPrices({
       latestDate: "2026-09-28",
       dates: ["2026-09-28"],
@@ -61,21 +66,24 @@ it.effect("an invalid fresh cell does not discard valid provincial observations"
     assert.strictEqual(snapshot.pricedCount, 1)
     assert.strictEqual(isSnapshotLoaded("2026-09-28", "beras"), true)
     yield* decodeSnapshot(snapshot)
-  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))))
+  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))),
+)
 
-it.effect("metadata-only history has no bundled national price", () => Effect.sync(() => {
-  const date = "2017-03-27"
-  assert.ok(SNAPSHOT_META.liveDates.includes(date))
-  assert.ok(provider.dates().includes(date))
-  assert.strictEqual(isSnapshotLoaded(date, "beras"), false)
-  const snapshot = provider.snapshot(date, "beras")
-  assert.ok(snapshot.rows.every((row) => row.price === null))
-  assert.strictEqual(snapshot.nationalAvg, null)
-  assert.strictEqual(snapshot.pricedCount, 0)
-}))
+it.effect("metadata-only history has no bundled national price", () =>
+  Effect.sync(() => {
+    const date = "2017-03-27"
+    assert.ok(SNAPSHOT_META.liveDates.includes(date))
+    assert.ok(provider.dates().includes(date))
+    assert.strictEqual(isSnapshotLoaded(date, "beras"), false)
+    const snapshot = provider.snapshot(date, "beras")
+    assert.ok(snapshot.rows.every((row) => row.price === null))
+    assert.strictEqual(snapshot.nationalAvg, null)
+    assert.strictEqual(snapshot.pricedCount, 0)
+  }),
+)
 
 it.effect("live PIHPS snapshot does not invent prices for missing provinces", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const snapshot = provider.snapshot(LIVE_DATE, "beras")
     assert.strictEqual(dataBadge(LIVE_DATE), "Data 16 September 2026 · PIHPS eceran")
     assert.strictEqual(STATIC_LIVE_THROUGH, LIVE_DATE)
@@ -94,45 +102,44 @@ it.effect("live PIHPS snapshot does not invent prices for missing provinces", ()
         assert.strictEqual(row.price, live)
       }
     }
-  }))
+  }),
+)
 
 it.effect("live nationalAvg averages only real PIHPS cells", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const snapshot = provider.snapshot(LIVE_DATE, "beras")
-    const livePrices = snapshot.rows
-      .map((r) => r.price)
-      .filter((price): price is number => price != null)
+    const livePrices = snapshot.rows.map((r) => r.price).filter((price): price is number => price != null)
     assert.ok(livePrices.length > 0)
     assert.ok(livePrices.length < snapshot.rows.length)
-    const expected =
-      Math.round(livePrices.reduce((sum, price) => sum + price, 0) / livePrices.length / 50) * 50
+    const expected = Math.round(livePrices.reduce((sum, price) => sum + price, 0) / livePrices.length / 50) * 50
     assert.strictEqual(snapshot.nationalAvg, expected)
     assert.strictEqual(snapshot.pricedCount, livePrices.length)
     assert.strictEqual(isSnapshotLoaded(LIVE_DATE, "beras"), true)
     const polluted =
-      Math.round(
-        snapshot.rows.reduce((sum, r) => sum + (r.price ?? 0), 0) / snapshot.rows.length / 50,
-      ) * 50
+      Math.round(snapshot.rows.reduce((sum, r) => sum + (r.price ?? 0), 0) / snapshot.rows.length / 50) * 50
     assert.notEqual(snapshot.nationalAvg, polluted)
-  }))
+  }),
+)
 
 it.effect("live survey dates exclude sample fallback days", () =>
-  Effect.gen(function*() {
+  Effect.sync(() => {
     assert.ok(!liveSurveyDates().includes(SAMPLE_DATE))
     assert.ok(liveSurveyDates().includes(LIVE_DATE))
-  }))
+  }),
+)
 
 it.effect("sample dates may fill mock prices only when the badge is Data contoh", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     assert.ok(!SNAPSHOT_META.liveDates.includes(SAMPLE_DATE))
     assert.strictEqual(dataBadge(SAMPLE_DATE), "Data contoh")
     const snapshot = provider.snapshot(SAMPLE_DATE, "beras")
     assert.ok(snapshot.rows.every((r) => r.price != null && r.price > 0))
     assert.strictEqual(snapshot.pricedCount, snapshot.rows.length)
-  }))
+  }),
+)
 
 it.effect("day trend skips null selected-province prices instead of padding zeros", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const series = provider.trend("beras", "93", {
       from: "2026-09-14",
       to: "2026-09-16",
@@ -141,7 +148,8 @@ it.effect("day trend skips null selected-province prices instead of padding zero
     assert.ok(series.selected != null)
     assert.strictEqual(series.selected?.length, 0)
     assert.ok(series.national.every((p) => p.price > 0))
-  }))
+  }),
+)
 
 it.effect("a D1 overlay newer than the baked snapshot becomes the price on screen", () =>
   Effect.gen(function* () {
@@ -167,10 +175,7 @@ it.effect("a D1 overlay newer than the baked snapshot becomes the price on scree
     const missingCommodity = provider.snapshot("2026-09-28", "cabai-merah")
     assert.strictEqual(missingCommodity.nationalAvg, null)
     assert.strictEqual(missingCommodity.pricedCount, 0)
-    assert.strictEqual(
-      pageSourceNote("2026-09-28", "2026-09-28"),
-      "Harga dari PIHPS: 28 September 2026.",
-    )
+    assert.strictEqual(pageSourceNote("2026-09-28", "2026-09-28"), "Harga dari PIHPS: 28 September 2026.")
     const day = provider.trend("beras", null, {
       from: "2026-09-16",
       to: "2026-09-28",
@@ -191,4 +196,5 @@ it.effect("a D1 overlay newer than the baked snapshot becomes the price on scree
     clearFreshPrices()
     assert.strictEqual(latestLiveDate(), LIVE_DATE)
     assert.strictEqual(isSnapshotLoaded("2026-09-28", "beras"), false)
-  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))))
+  }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))),
+)

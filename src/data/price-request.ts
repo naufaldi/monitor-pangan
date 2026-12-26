@@ -28,14 +28,19 @@ export function runPriceRequest<A>(
   dispatch: (action: PriceAction<A>) => void,
 ): Promise<void> {
   dispatch({ type: "start", key })
-  return Effect.runPromise(Effect.suspend(load).pipe(Effect.match({
-    onFailure: (error) => {
-      if (!signal.aborted) dispatch({ type: "failure", key, kind: error.kind })
-    },
-    onSuccess: (data) => {
-      if (!signal.aborted) dispatch({ type: "success", key, data })
-    },
-  })), { signal }).catch(() => {
+  return Effect.runPromise(
+    Effect.suspend(load).pipe(
+      Effect.match({
+        onFailure: (error) => {
+          if (!signal.aborted) dispatch({ type: "failure", key, kind: error.kind })
+        },
+        onSuccess: (data) => {
+          if (!signal.aborted) dispatch({ type: "success", key, data })
+        },
+      }),
+    ),
+    { signal },
+  ).catch(() => {
     if (!signal.aborted) dispatch({ type: "failure", key, kind: "request" })
   })
 }
@@ -47,11 +52,12 @@ export function usePriceRequest<A>(key: string, cached: A | null, load: () => Ef
   useEffect(() => {
     const controller = new AbortController()
     if (cached != null) return
-    void runPriceRequest(key, load, controller.signal, (action) => setState((current) => priceRequestReducer(current, action)))
+    void runPriceRequest(key, load, controller.signal, (action) =>
+      setState((current) => priceRequestReducer(current, action)),
+    )
     return () => controller.abort()
   }, [key, cached, load, attempt])
-  const request: PriceRequest<A> = cached != null
-    ? { status: "ready", key, data: cached }
-    : state.key === key ? state : { status: "loading", key }
+  const request: PriceRequest<A> =
+    cached != null ? { status: "ready", key, data: cached } : state.key === key ? state : { status: "loading", key }
   return { request, retry }
 }

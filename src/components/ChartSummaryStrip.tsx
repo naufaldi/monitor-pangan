@@ -19,7 +19,15 @@ type ChartSummaryStripProps = {
 }
 
 /** Price tag above the chart: latest observed price, change across the observed window, and when. */
-export function ChartSummaryStrip({ strip, unit, resolution, commodityId, heading, limitedCopy, settleKey = null }: ChartSummaryStripProps) {
+export function ChartSummaryStrip({
+  strip,
+  unit,
+  resolution,
+  commodityId,
+  heading,
+  limitedCopy,
+  settleKey = null,
+}: ChartSummaryStripProps) {
   const copy = priceTagCopy(strip, unit, resolution, heading)
   if (copy == null) {
     return (
@@ -29,12 +37,21 @@ export function ChartSummaryStrip({ strip, unit, resolution, commodityId, headin
     )
   }
 
-  const extremes = strip.termurah != null && strip.termahal != null ? (
-    <StatList className="md:grid-cols-1 lg:grid-cols-1">
-      <Stat label="Termurah" value={formatPrice(strip.termurah.price, unit)} hint={formatSeriesDate(strip.termurah.date, resolution)} />
-      <Stat label="Termahal" value={formatPrice(strip.termahal.price, unit)} hint={formatSeriesDate(strip.termahal.date, resolution)} />
-    </StatList>
-  ) : null
+  const extremes =
+    strip.termurah != null && strip.termahal != null ? (
+      <StatList className="md:grid-cols-1 lg:grid-cols-1">
+        <Stat
+          label="Termurah"
+          value={formatPrice(strip.termurah.price, unit)}
+          hint={formatSeriesDate(strip.termurah.date, resolution)}
+        />
+        <Stat
+          label="Termahal"
+          value={formatPrice(strip.termahal.price, unit)}
+          hint={formatSeriesDate(strip.termahal.date, resolution)}
+        />
+      </StatList>
+    ) : null
 
   return (
     <PriceTag
@@ -44,11 +61,18 @@ export function ChartSummaryStrip({ strip, unit, resolution, commodityId, headin
       unit={copy.unit}
       art={hasCommodityArt(commodityId) ? <CommodityArt commodityId={commodityId} /> : null}
       notice={limitedCopy}
-      change={copy.change == null ? null : (
-        <Delta key={settleKey ?? "settled"} direction={copy.change.direction} settle={settleKey != null} className="font-bold">
-          {copy.change.text}
-        </Delta>
-      )}
+      change={
+        copy.change == null ? null : (
+          <Delta
+            key={settleKey ?? "settled"}
+            direction={copy.change.direction}
+            settle={settleKey != null}
+            className="font-bold"
+          >
+            {copy.change.text}
+          </Delta>
+        )
+      }
       meta={copy.period}
       stub={extremes}
     />

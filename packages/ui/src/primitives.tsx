@@ -13,7 +13,8 @@ export const focusRing =
 export const controlFeedback =
   "cursor-pointer transition-[scale,background-color,border-color,color] duration-(--duration-hover) ease-control active:scale-[0.97] active:duration-(--duration-press) motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:active:scale-100"
 
-const lightControlSurface = "not-disabled:hover:border-slate/40 not-disabled:hover:bg-muted not-disabled:active:bg-selected"
+const lightControlSurface =
+  "not-disabled:hover:border-slate/40 not-disabled:hover:bg-muted not-disabled:active:bg-selected"
 
 export type ButtonVariant = "pill" | "rect" | "primary" | "tile"
 
@@ -30,7 +31,8 @@ export function buttonClass(variant: ButtonVariant = "pill", active = false, cla
     focusRing,
     variant === "pill" && ["rounded-full px-4 py-2", surface],
     variant === "rect" && ["tabular-nums rounded-lg px-3 py-1.5", surface],
-    variant === "primary" && "rounded-lg px-4 py-2 border-leaf-deep bg-leaf-deep text-paper not-disabled:hover:bg-leaf-deep/94 not-disabled:active:bg-leaf-deep/88",
+    variant === "primary" &&
+      "rounded-lg px-4 py-2 border-leaf-deep bg-leaf-deep text-paper not-disabled:hover:bg-leaf-deep/94 not-disabled:active:bg-leaf-deep/88",
     variant === "tile" && [
       "relative min-w-0 flex-col gap-1 border-0 px-1 py-3 leading-tight font-bold wrap-anywhere focus-visible:outline-offset-[-4px] sm:text-base",
       tileSurface,
@@ -45,7 +47,15 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>
 }
 
-export function Button({ variant = "pill", active = false, className, type = "button", ref, children, ...rest }: ButtonProps) {
+export function Button({
+  variant = "pill",
+  active = false,
+  className,
+  type = "button",
+  ref,
+  children,
+  ...rest
+}: ButtonProps) {
   return (
     <button
       ref={ref}
@@ -61,9 +71,13 @@ export function Button({ variant = "pill", active = false, className, type = "bu
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ink text-xs text-paper transition-[opacity,scale] motion-reduce:transition-none sm:top-2 sm:right-2 sm:size-6",
-            active ? "scale-100 opacity-100 duration-(--duration-reveal) ease-reveal" : "scale-50 opacity-0 duration-(--duration-dismiss) ease-control",
+            active
+              ? "scale-100 opacity-100 duration-(--duration-reveal) ease-reveal"
+              : "scale-50 opacity-0 duration-(--duration-dismiss) ease-control",
           )}
-        >✓</span>
+        >
+          ✓
+        </span>
       ) : null}
     </button>
   )
@@ -111,7 +125,11 @@ export function Badge({ tone = "ember", className, ...rest }: BadgeProps) {
 }
 
 export function inputClass(className?: string): string {
-  return cn("min-h-11 rounded-lg border border-hairline bg-paper px-3 py-1.5 text-base md:text-sm aria-invalid:border-ember", focusRing, className)
+  return cn(
+    "min-h-11 rounded-lg border border-hairline bg-paper px-3 py-1.5 text-base md:text-sm aria-invalid:border-ember",
+    focusRing,
+    className,
+  )
 }
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -123,7 +141,14 @@ export function Input({ className, ref, ...rest }: InputProps) {
 }
 
 export function selectClass(className?: string): string {
-  return cn("min-h-11 rounded-lg border border-hairline bg-paper px-3 py-1.5 text-base md:text-sm font-semibold disabled:opacity-50", controlFeedback, lightControlSurface, "active:scale-[0.99]", focusRing, className)
+  return cn(
+    "min-h-11 rounded-lg border border-hairline bg-paper px-3 py-1.5 text-base md:text-sm font-semibold disabled:opacity-50",
+    controlFeedback,
+    lightControlSurface,
+    "active:scale-[0.99]",
+    focusRing,
+    className,
+  )
 }
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {

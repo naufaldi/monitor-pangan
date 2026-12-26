@@ -78,9 +78,13 @@ const freshJson = Effect.fn("Worker.freshJson")(function* (after: string) {
   return yield* store.freshSince(after).pipe(
     Effect.flatMap(Schema.decodeUnknown(FreshPayloadSchema)),
     Effect.map((payload) => Response.json(payload, { headers: { "cache-control": "no-store" } })),
-    Effect.catchAll(() => Effect.logError({ event: "pihps_freshness_unavailable", surface: "api" }).pipe(
-      Effect.as(Response.json({ error: "freshness_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } })),
-    )),
+    Effect.catchAll(() =>
+      Effect.logError({ event: "pihps_freshness_unavailable", surface: "api" }).pipe(
+        Effect.as(
+          Response.json({ error: "freshness_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }),
+        ),
+      ),
+    ),
   )
 })
 
@@ -94,7 +98,11 @@ const stampAdminRobots = (html: string): string =>
 export const handleRequest = Effect.fn("Worker.handleRequest")(function* (request: Request) {
   const url = new URL(request.url)
   if (url.pathname === "/api/pihps/health") {
-    if (request.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } })
+    if (request.method !== "GET")
+      return Response.json(
+        { error: "method_not_allowed" },
+        { status: 405, headers: { allow: "GET", "cache-control": "no-store" } },
+      )
     return yield* pihpsHealth()
   }
   const adminResponse = yield* handleAdmin(request)
@@ -112,7 +120,11 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
   const sp2kp = yield* handleSp2kpRequest(request)
   if (sp2kp != null) return sp2kp
   if (url.pathname === "/api/pihps/fresh") {
-    if (request.method !== "GET") return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { allow: "GET", "cache-control": "no-store" } })
+    if (request.method !== "GET")
+      return Response.json(
+        { error: "method_not_allowed" },
+        { status: 405, headers: { allow: "GET", "cache-control": "no-store" } },
+      )
     const after = url.searchParams.get("after") ?? STATIC_LIVE_THROUGH
     if (!Schema.is(CivilDateSchema)(after)) {
       return Response.json({ error: "after must be YYYY-MM-DD" }, { status: 400 })
@@ -131,11 +143,15 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
   const receiptPage = /^\/laporan-status\/?$/.test(url.pathname)
   const store = yield* PriceStore
   // Only official price pages render the overlay; reports, admin and unknown URLs read no prices.
-  const payload = !isOfficialPricePath(url.pathname) ? null : yield* store.freshSince(STATIC_LIVE_THROUGH).pipe(
-    Effect.flatMap(Schema.decodeUnknown(FreshPayloadSchema)),
-    Effect.timeout(HTML_FRESH_BUDGET),
-    Effect.catchAll(() => Effect.logError({ event: "pihps_freshness_unavailable", surface: "html" }).pipe(Effect.as(null))),
-  )
+  const payload = !isOfficialPricePath(url.pathname)
+    ? null
+    : yield* store.freshSince(STATIC_LIVE_THROUGH).pipe(
+        Effect.flatMap(Schema.decodeUnknown(FreshPayloadSchema)),
+        Effect.timeout(HTML_FRESH_BUDGET),
+        Effect.catchAll(() =>
+          Effect.logError({ event: "pihps_freshness_unavailable", surface: "html" }).pipe(Effect.as(null)),
+        ),
+      )
   const headers = new Headers(asset.headers)
   headers.set("content-type", "text/html; charset=utf-8")
   headers.set("cache-control", "no-store")
@@ -144,7 +160,10 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
   if (admin || receiptPage) headers.set("x-robots-tag", "noindex, nofollow")
   if (receiptPage) headers.set("referrer-policy", "no-referrer")
   const stamped = admin || receiptPage ? stampAdminRobots(html) : html
-  return new Response(payload == null ? stamped : injectFreshScript(stamped, payload), { status: asset.status, headers })
+  return new Response(payload == null ? stamped : injectFreshScript(stamped, payload), {
+    status: asset.status,
+    headers,
+  })
 })
 
 /** One survey day at each weekday trigger, allowing delayed same-day publication. */
@@ -175,21 +194,17 @@ export default {
   scheduled(event: ScheduledEvent, env: WorkerEnv, ctx: WaitUntil): void {
     const cron = event?.cron
     if (cron === SP2KP_REFRESH_CRON) {
-      const scheduledTime = typeof event?.scheduledTime === "number" && Number.isFinite(event.scheduledTime)
-        ? event.scheduledTime
-        : undefined
-      const work = env.SP2KP_REFRESH_ENABLED === "true"
-        ? Effect.runPromise(
-          handleSp2kpScheduled(scheduledTime).pipe(Effect.provide(workerLayer(env))),
-        )
-        : Effect.runPromise(Effect.logInfo({ event: "sp2kp_refresh_disabled", cron }))
+      const scheduledTime =
+        typeof event?.scheduledTime === "number" && Number.isFinite(event.scheduledTime)
+          ? event.scheduledTime
+          : undefined
+      const work =
+        env.SP2KP_REFRESH_ENABLED === "true"
+          ? Effect.runPromise(handleSp2kpScheduled(scheduledTime).pipe(Effect.provide(workerLayer(env))))
+          : Effect.runPromise(Effect.logInfo({ event: "sp2kp_refresh_disabled", cron }))
       ctx.waitUntil(work)
       return
     }
-    ctx.waitUntil(
-      Effect.runPromise(
-        handleScheduled().pipe(Effect.provide(workerLayer(env))),
-      ),
-    )
+    ctx.waitUntil(Effect.runPromise(handleScheduled().pipe(Effect.provide(workerLayer(env)))))
   },
 }

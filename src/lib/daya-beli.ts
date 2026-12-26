@@ -28,10 +28,7 @@ export function affordabilityTier(rank: number | null, rankedCount: number): Aff
 }
 
 /** Null-safe floor division of a monthly wage by a unit price. */
-export function kgPerWage(
-  wageRpPerBulan: number | null,
-  price: number | null,
-): number | null {
+export function kgPerWage(wageRpPerBulan: number | null, price: number | null): number | null {
   if (wageRpPerBulan == null || price == null) return null
   if (!Number.isFinite(wageRpPerBulan) || !Number.isFinite(price)) return null
   if (wageRpPerBulan <= 0 || price <= 0) return null
@@ -58,9 +55,7 @@ export function buildAffordabilityRows(args: {
       rank: null as number | null,
     }
   })
-  const priced = rows
-    .filter((r) => r.amount != null)
-    .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
+  const priced = rows.filter((r) => r.amount != null).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
   priced.forEach((r, i) => {
     r.rank = i + 1
   })
@@ -69,10 +64,7 @@ export function buildAffordabilityRows(args: {
 }
 
 /** Order rows for display; gap rows always trail in input order, never sorted. */
-export function sortAffordability(
-  rows: AffordabilityRow[],
-  sort: AffordabilitySort,
-): AffordabilityRow[] {
+export function sortAffordability(rows: AffordabilityRow[], sort: AffordabilitySort): AffordabilityRow[] {
   const priced = rows.filter((r) => r.amount != null)
   const gaps = rows.filter((r) => r.amount == null)
   switch (sort) {
@@ -109,10 +101,7 @@ export function affordabilityEnds(rows: readonly AffordabilityRow[]): {
 }
 
 /** Subset by province name. Order and ranks stay as given, including trailing gaps. */
-export function filterAffordability(
-  rows: readonly AffordabilityRow[],
-  query: string,
-): AffordabilityRow[] {
+export function filterAffordability(rows: readonly AffordabilityRow[], query: string): AffordabilityRow[] {
   const q = query.trim().toLowerCase()
   if (q === "") return [...rows]
   return rows.filter((row) => row.name.toLowerCase().includes(q))

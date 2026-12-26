@@ -110,7 +110,7 @@ const storeError = (cause: unknown) => new StoreError({ message: String(cause) }
 
 const isSqlWord = (sql: string, index: number, word: string) => {
   if (sql.slice(index, index + word.length).toUpperCase() !== word) return false
-  const before = index === 0 ? " " : sql[index - 1] ?? " "
+  const before = index === 0 ? " " : (sql[index - 1] ?? " ")
   const after = sql[index + word.length] ?? " "
   return /\W/.test(before) && /\W/.test(after)
 }
@@ -158,13 +158,23 @@ const migrated = new WeakMap<D1Database, Promise<void>>()
 
 /** CREATE IF NOT EXISTS does not add columns to reports written by older Workers. */
 const ensureReceiptColumn = (db: D1Database): Promise<void> => {
-  const hasColumn = () => db.prepare("SELECT name FROM pragma_table_info('laporan_warga') WHERE name = 'receipt_token_hash'")
-    .all<{ name: string }>().then((out) => out.results.some((row) => row.name === "receipt_token_hash"))
-  return hasColumn().then((exists) => exists ? undefined : db.prepare("ALTER TABLE laporan_warga ADD COLUMN receipt_token_hash TEXT").run().then(
-    () => undefined,
-    // Another cold isolate may have added the same column. Only that case is safe.
-    (cause: unknown) => hasColumn().then((added) => added ? undefined : Promise.reject(cause)),
-  ))
+  const hasColumn = () =>
+    db
+      .prepare("SELECT name FROM pragma_table_info('laporan_warga') WHERE name = 'receipt_token_hash'")
+      .all<{ name: string }>()
+      .then((out) => out.results.some((row) => row.name === "receipt_token_hash"))
+  return hasColumn().then((exists) =>
+    exists
+      ? undefined
+      : db
+          .prepare("ALTER TABLE laporan_warga ADD COLUMN receipt_token_hash TEXT")
+          .run()
+          .then(
+            () => undefined,
+            // Another cold isolate may have added the same column. Only that case is safe.
+            (cause: unknown) => hasColumn().then((added) => (added ? undefined : Promise.reject(cause))),
+          ),
+  )
 }
 
 /** Missing on a fresh database and on databases migrated before `schema_version` existed. */
@@ -179,23 +189,33 @@ const readSchemaVersion = async (db: D1Database): Promise<number> => {
 }
 
 const stampSchemaVersion = (db: D1Database): Promise<void> =>
-  db.prepare(
-    "INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET version = excluded.version",
-  ).bind(SCHEMA_VERSION).run().then(() => undefined)
+  db
+    .prepare(
+      "INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET version = excluded.version",
+    )
+    .bind(SCHEMA_VERSION)
+    .run()
+    .then(() => undefined)
 
 const migrate = (db: D1Database): Promise<void> => {
   const existing = migrated.get(db)
   if (existing !== undefined) return existing
-  const pending = readSchemaVersion(db).then((version) => version === SCHEMA_VERSION
-    ? undefined
-    : db.batch(migrationStatements().map((statement) => db.prepare(statement))).then(() => ensureReceiptColumn(db)).then(() => stampSchemaVersion(db)),
-  ).then(
-    () => undefined,
-    (cause: unknown) => {
-      if (migrated.get(db) === pending) migrated.delete(db)
-      throw cause
-    },
-  )
+  const pending = readSchemaVersion(db)
+    .then((version) =>
+      version === SCHEMA_VERSION
+        ? undefined
+        : db
+            .batch(migrationStatements().map((statement) => db.prepare(statement)))
+            .then(() => ensureReceiptColumn(db))
+            .then(() => stampSchemaVersion(db)),
+    )
+    .then(
+      () => undefined,
+      (cause: unknown) => {
+        if (migrated.get(db) === pending) migrated.delete(db)
+        throw cause
+      },
+    )
   migrated.set(db, pending)
   return pending
 }
@@ -237,18 +257,29 @@ export const FRESH_EDGE_BUDGET = Duration.millis(250)
  */
 export const FRESH_REVISION_SQL = "SELECT epoch, revision FROM pihps_fresh_state WHERE id = 1"
 /** Payload for the revision observed by the caller. A stale snapshot matches zero rows. */
-export const FRESH_PAYLOAD_SQL = "SELECT payload FROM pihps_fresh_state WHERE id = 1 AND revision = ? AND payload_revision = revision AND payload IS NOT NULL"
+export const FRESH_PAYLOAD_SQL =
+  "SELECT payload FROM pihps_fresh_state WHERE id = 1 AND revision = ? AND payload_revision = revision AND payload IS NOT NULL"
 const Count = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
-const FreshRevisionRows = Schema.Struct({ results: Schema.Tuple(Schema.Struct({
-  epoch: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{32}$/)),
-  revision: Count,
-})) })
-const FreshReadyRows = Schema.Struct({ results: Schema.Tuple(Schema.Struct({
-  revision: Count,
-  payload_revision: Schema.NullOr(Count),
-  ready: Schema.Literal(0, 1),
-})) })
-const RunChanges = Schema.Struct({ meta: Schema.Struct({ changes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()) }) })
+const FreshRevisionRows = Schema.Struct({
+  results: Schema.Tuple(
+    Schema.Struct({
+      epoch: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{32}$/)),
+      revision: Count,
+    }),
+  ),
+})
+const FreshReadyRows = Schema.Struct({
+  results: Schema.Tuple(
+    Schema.Struct({
+      revision: Count,
+      payload_revision: Schema.NullOr(Count),
+      ready: Schema.Literal(0, 1),
+    }),
+  ),
+})
+const RunChanges = Schema.Struct({
+  meta: Schema.Struct({ changes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()) }),
+})
 const RowsReadMeta = Schema.Struct({ rows_read: Schema.Number })
 
 const STORED_AT_HEADER = "x-fresh-stored-at"
@@ -263,55 +294,76 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
     catch: storeError,
   })
 
-  const coverageSince = (after: string) => ensure.pipe(
-    Effect.andThen(() => Effect.tryPromise({
-      try: () => db.prepare("SELECT date, status FROM source_days WHERE source_id = 'pihps' AND date > ? ORDER BY date").bind(after).all<unknown>(),
-      catch: storeError,
-    })),
-    Effect.flatMap(Schema.decodeUnknown(Schema.Struct({ results: Schema.Array(CoverageDaySchema) }))),
-    Effect.map((out) => out.results),
-    Effect.mapError(storeError),
-  )
+  const coverageSince = (after: string) =>
+    ensure.pipe(
+      Effect.andThen(() =>
+        Effect.tryPromise({
+          try: () =>
+            db
+              .prepare("SELECT date, status FROM source_days WHERE source_id = 'pihps' AND date > ? ORDER BY date")
+              .bind(after)
+              .all<unknown>(),
+          catch: storeError,
+        }),
+      ),
+      Effect.flatMap(Schema.decodeUnknown(Schema.Struct({ results: Schema.Array(CoverageDaySchema) }))),
+      Effect.map((out) => out.results),
+      Effect.mapError(storeError),
+    )
 
   // JSON input keeps each SQL statement below D1's 100 bound-parameter limit.
-  const insertPrices = (rows: readonly PihpsPriceCell[], replace: boolean) => db.prepare(`
+  const insertPrices = (rows: readonly PihpsPriceCell[], replace: boolean) =>
+    db
+      .prepare(`
     INSERT INTO prices_daily (date, commodity_id, region_code, level, price, source_id, raw_ref)
     SELECT json_extract(value, '$.date'), json_extract(value, '$.commodityId'),
       json_extract(value, '$.regionCode'), 'eceran', json_extract(value, '$.price'), 'pihps',
       'pihps-grid:' || json_extract(value, '$.date') || ':' || json_extract(value, '$.regionCode')
     FROM json_each(?) WHERE true
     ON CONFLICT (date, commodity_id, region_code, level) ${replace ? "DO UPDATE SET price = excluded.price, source_id = excluded.source_id, raw_ref = excluded.raw_ref" : "DO NOTHING"}
-  `).bind(JSON.stringify(rows))
-  const marker = (date: string, status: CoverageDay["status"], checkedAt: string) => db.prepare(`
+  `)
+      .bind(JSON.stringify(rows))
+  const marker = (date: string, status: CoverageDay["status"], checkedAt: string) =>
+    db
+      .prepare(`
     INSERT INTO source_days (date, source_id, status, checked_at) VALUES (?, 'pihps', ?, ?)
     ON CONFLICT (date, source_id) DO UPDATE SET
       status = CASE WHEN source_days.status = 'live' THEN 'live' ELSE excluded.status END,
       checked_at = excluded.checked_at
-  `).bind(date, status, checkedAt)
-  const Changes = Schema.Array(Schema.Struct({ meta: Schema.Struct({ changes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()) }) }))
+  `)
+      .bind(date, status, checkedAt)
+  const Changes = Schema.Array(
+    Schema.Struct({ meta: Schema.Struct({ changes: Schema.Number.pipe(Schema.int(), Schema.nonNegative()) }) }),
+  )
 
-  const upsertDay = (date: string, status: CoverageDay["status"], rows: readonly PihpsPriceCell[], checkedAt: string) => Effect.suspend(() => {
-    let confirmed = 0
-    return Effect.gen(function* () {
-      yield* ensure
-      // First commit only new cells. Existing good cells cannot change on a failed refresh.
-      for (let i = 0; i < rows.length; i += 40) {
-        const result = yield* Effect.tryPromise({
-          try: () => db.batch([insertPrices(rows.slice(i, i + 40), false)]),
+  const upsertDay = (date: string, status: CoverageDay["status"], rows: readonly PihpsPriceCell[], checkedAt: string) =>
+    Effect.suspend(() => {
+      let confirmed = 0
+      return Effect.gen(function* () {
+        yield* ensure
+        // First commit only new cells. Existing good cells cannot change on a failed refresh.
+        for (let i = 0; i < rows.length; i += 40) {
+          const result = yield* Effect.tryPromise({
+            try: () => db.batch([insertPrices(rows.slice(i, i + 40), false)]),
+            catch: storeError,
+          }).pipe(Effect.flatMap(Schema.decodeUnknown(Changes)), Effect.mapError(storeError))
+          confirmed += result.reduce((count, statement) => count + statement.meta.changes, 0)
+        }
+        // D1 batches are transactional: refresh existing cells and publish completion together.
+        yield* Effect.tryPromise({
+          try: () =>
+            rows.length > 0 && status === "live"
+              ? db.batch([
+                  insertPrices(rows, true),
+                  marker(date, status, checkedAt),
+                  capturePublishedDay(db, date, checkedAt),
+                ])
+              : marker(date, status, checkedAt).run(),
           catch: storeError,
-        }).pipe(Effect.flatMap(Schema.decodeUnknown(Changes)), Effect.mapError(storeError))
-        confirmed += result.reduce((count, statement) => count + statement.meta.changes, 0)
-      }
-      // D1 batches are transactional: refresh existing cells and publish completion together.
-      yield* Effect.tryPromise({
-        try: () => rows.length > 0 && status === "live"
-          ? db.batch([insertPrices(rows, true), marker(date, status, checkedAt), capturePublishedDay(db, date, checkedAt)])
-          : marker(date, status, checkedAt).run(),
-        catch: storeError,
-      })
-      return rows.length
-    }).pipe(Effect.mapError((error) => new StoreError({ message: error.message, rowsUpserted: confirmed })))
-  })
+        })
+        return rows.length
+      }).pipe(Effect.mapError((error) => new StoreError({ message: error.message, rowsUpserted: confirmed })))
+    })
 
   const recordJob = (job: JobRecord) =>
     ensure.pipe(
@@ -344,14 +396,26 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
           catch: storeError,
         }),
       ),
-      Effect.tap((out) => Option.match(Schema.decodeUnknownOption(RowsReadMeta)(out.meta), {
-        onNone: () => Effect.void,
-        onSome: (meta) => Effect.logInfo({ event: "pihps_fresh_read", rowsRead: meta.rows_read }),
-      })),
-      Effect.flatMap(Schema.decodeUnknown(Schema.Struct({ results: Schema.Array(Schema.Struct({
-        date: CivilDateSchema, commodity_id: CommodityIdSchema, region_code: RegionCodeSchema,
-        price: Schema.Number.pipe(Schema.finite(), Schema.positive()),
-      })) }))),
+      Effect.tap((out) =>
+        Option.match(Schema.decodeUnknownOption(RowsReadMeta)(out.meta), {
+          onNone: () => Effect.void,
+          onSome: (meta) => Effect.logInfo({ event: "pihps_fresh_read", rowsRead: meta.rows_read }),
+        }),
+      ),
+      Effect.flatMap(
+        Schema.decodeUnknown(
+          Schema.Struct({
+            results: Schema.Array(
+              Schema.Struct({
+                date: CivilDateSchema,
+                commodity_id: CommodityIdSchema,
+                region_code: RegionCodeSchema,
+                price: Schema.Number.pipe(Schema.finite(), Schema.positive()),
+              }),
+            ),
+          }),
+        ),
+      ),
       Effect.map((out): FreshPayload => {
         const dates: string[] = []
         const prices: Record<string, number> = {}
@@ -367,70 +431,104 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
     )
 
   const freshRevision = ensure.pipe(
-    Effect.andThen(() => Effect.tryPromise({ try: () => db.prepare(FRESH_REVISION_SQL).all<unknown>(), catch: storeError })),
+    Effect.andThen(() =>
+      Effect.tryPromise({ try: () => db.prepare(FRESH_REVISION_SQL).all<unknown>(), catch: storeError }),
+    ),
     Effect.flatMap(Schema.decodeUnknown(FreshRevisionRows)),
     Effect.map(({ results: [row] }) => row),
     Effect.mapError(storeError),
   )
 
   // Cache failures and slow cache calls only cost a store read; they never fail or alter the response.
-  const edgeKey = (revision: string) => `https://pihps-fresh.monitor-pangan.internal/v3/${revision}?after=${STATIC_LIVE_THROUGH}`
+  const edgeKey = (revision: string) =>
+    `https://pihps-fresh.monitor-pangan.internal/v3/${revision}?after=${STATIC_LIVE_THROUGH}`
   const StoredAt = Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative())
-  const edgeGet = (revision: string): Effect.Effect<Option.Option<Omit<FreshMemo, "revision">>> => edgeCache === undefined ? Effect.succeedNone : Effect.tryPromise(() =>
-    edgeCache.match(edgeKey(revision)).then((response) => response === undefined ? undefined
-      : response.text().then((text) => ({ text, storedAt: response.headers.get(STORED_AT_HEADER) })))).pipe(
-    Effect.timeout(FRESH_EDGE_BUDGET),
-    Effect.flatMap((hit) => hit === undefined ? Effect.succeedNone : Effect.all({
-      storedAt: Schema.decodeUnknown(StoredAt)(hit.storedAt),
-      payload: Schema.decodeUnknown(Schema.parseJson(FreshPayloadSchema))(hit.text),
-    }).pipe(Effect.map(Option.some))),
-    Effect.orElseSucceed(() => Option.none()),
-  )
-  const edgePut = (revision: string, memo: FreshMemo) => edgeCache === undefined ? Effect.void : Effect.tryPromise(() =>
-    edgeCache.put(edgeKey(revision), new Response(JSON.stringify(memo.payload), { headers: {
-      "content-type": "application/json",
-      "cache-control": `public, max-age=${FRESH_CACHE_MAX_AGE_MS / 1000}`,
-      etag: `"${revision}"`,
-      [STORED_AT_HEADER]: String(memo.storedAt),
-    } }))).pipe(Effect.timeout(FRESH_EDGE_BUDGET), Effect.ignore)
+  const edgeGet = (revision: string): Effect.Effect<Option.Option<Omit<FreshMemo, "revision">>> =>
+    edgeCache === undefined
+      ? Effect.succeedNone
+      : Effect.tryPromise(() =>
+          edgeCache
+            .match(edgeKey(revision))
+            .then((response) =>
+              response === undefined
+                ? undefined
+                : response.text().then((text) => ({ text, storedAt: response.headers.get(STORED_AT_HEADER) })),
+            ),
+        ).pipe(
+          Effect.timeout(FRESH_EDGE_BUDGET),
+          Effect.flatMap((hit) =>
+            hit === undefined
+              ? Effect.succeedNone
+              : Effect.all({
+                  storedAt: Schema.decodeUnknown(StoredAt)(hit.storedAt),
+                  payload: Schema.decodeUnknown(Schema.parseJson(FreshPayloadSchema))(hit.text),
+                }).pipe(Effect.map(Option.some)),
+          ),
+          Effect.orElseSucceed(() => Option.none()),
+        )
+  const edgePut = (revision: string, memo: FreshMemo) =>
+    edgeCache === undefined
+      ? Effect.void
+      : Effect.tryPromise(() =>
+          edgeCache.put(
+            edgeKey(revision),
+            new Response(JSON.stringify(memo.payload), {
+              headers: {
+                "content-type": "application/json",
+                "cache-control": `public, max-age=${FRESH_CACHE_MAX_AGE_MS / 1000}`,
+                etag: `"${revision}"`,
+                [STORED_AT_HEADER]: String(memo.storedAt),
+              },
+            }),
+          ),
+        ).pipe(Effect.timeout(FRESH_EDGE_BUDGET), Effect.ignore)
 
-  const precomputed = (revision: number): Effect.Effect<Option.Option<FreshPayload>> => Effect.tryPromise({
-    try: () => db.prepare(FRESH_PAYLOAD_SQL).bind(revision).all<unknown>(),
-    catch: storeError,
-  }).pipe(
-    Effect.flatMap(Schema.decodeUnknown(Schema.Struct({ results: Schema.Array(Schema.Struct({ payload: Schema.String })) }))),
-    Effect.flatMap(({ results }) => {
-      const row = results[0]
-      if (row === undefined) return Effect.succeed(Option.none<FreshPayload>())
-      return Schema.decodeUnknown(Schema.parseJson(FreshPayloadSchema))(row.payload).pipe(Effect.map(Option.some))
-    }),
-    Effect.orElseSucceed(() => Option.none()),
-  )
+  const precomputed = (revision: number): Effect.Effect<Option.Option<FreshPayload>> =>
+    Effect.tryPromise({
+      try: () => db.prepare(FRESH_PAYLOAD_SQL).bind(revision).all<unknown>(),
+      catch: storeError,
+    }).pipe(
+      Effect.flatMap(
+        Schema.decodeUnknown(Schema.Struct({ results: Schema.Array(Schema.Struct({ payload: Schema.String })) })),
+      ),
+      Effect.flatMap(({ results }) => {
+        const row = results[0]
+        if (row === undefined) return Effect.succeed(Option.none<FreshPayload>())
+        return Schema.decodeUnknown(Schema.parseJson(FreshPayloadSchema))(row.payload).pipe(Effect.map(Option.some))
+      }),
+      Effect.orElseSucceed(() => Option.none()),
+    )
 
   /** Write the payload for the revision that was read before the scan. A newer revision is left alone. */
-  const storeSnapshot = (revision: number, payload: FreshPayload) => Effect.tryPromise({
-    try: () => db.prepare(
-      "UPDATE pihps_fresh_state SET payload = ?, payload_revision = revision WHERE id = 1 AND revision = ?",
-    ).bind(JSON.stringify(payload), revision).run(),
-    catch: storeError,
-  }).pipe(
-    Effect.flatMap(Schema.decodeUnknown(RunChanges)),
-    Effect.mapError(storeError),
-  )
+  const storeSnapshot = (revision: number, payload: FreshPayload) =>
+    Effect.tryPromise({
+      try: () =>
+        db
+          .prepare(
+            "UPDATE pihps_fresh_state SET payload = ?, payload_revision = revision WHERE id = 1 AND revision = ?",
+          )
+          .bind(JSON.stringify(payload), revision)
+          .run(),
+      catch: storeError,
+    }).pipe(Effect.flatMap(Schema.decodeUnknown(RunChanges)), Effect.mapError(storeError))
 
   const publishFresh = Effect.gen(function* () {
     yield* ensure
     const ready = yield* Effect.tryPromise({
-      try: () => db.prepare(
-        "SELECT revision, payload_revision, payload IS NOT NULL AS ready FROM pihps_fresh_state WHERE id = 1",
-      ).all<unknown>(),
+      try: () =>
+        db
+          .prepare(
+            "SELECT revision, payload_revision, payload IS NOT NULL AS ready FROM pihps_fresh_state WHERE id = 1",
+          )
+          .all<unknown>(),
       catch: storeError,
     }).pipe(Effect.flatMap(Schema.decodeUnknown(FreshReadyRows)), Effect.mapError(storeError))
     const state = ready.results[0]
     if (state.ready === 1 && state.payload_revision === state.revision) return
     const payload = yield* readFresh(STATIC_LIVE_THROUGH)
     const written = yield* storeSnapshot(state.revision, payload)
-    if (written.meta.changes < 1) return yield* Effect.fail(new StoreError({ message: "fresh snapshot was not stored" }))
+    if (written.meta.changes < 1)
+      return yield* Effect.fail(new StoreError({ message: "fresh snapshot was not stored" }))
   })
 
   /**
@@ -443,7 +541,8 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
     if (Option.isNone(revision)) return yield* readFresh(STATIC_LIVE_THROUGH)
     const key = `${revision.value.epoch}/${revision.value.revision}`
     const now = yield* Clock.currentTimeMillis
-    const fresh = (memo: { readonly storedAt: number } | undefined) => memo !== undefined && now - memo.storedAt < FRESH_CACHE_MAX_AGE_MS
+    const fresh = (memo: { readonly storedAt: number } | undefined) =>
+      memo !== undefined && now - memo.storedAt < FRESH_CACHE_MAX_AGE_MS
     const memo = freshMemo.get(db)
     if (memo?.revision === key && fresh(memo)) return memo.payload
     const edge = yield* edgeGet(key)
@@ -466,7 +565,7 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
     return read.payload
   })
 
-  const freshSince = (after: string) => after === STATIC_LIVE_THROUGH ? cachedFresh : readFresh(after)
+  const freshSince = (after: string) => (after === STATIC_LIVE_THROUGH ? cachedFresh : readFresh(after))
 
   return Layer.succeed(PriceStore, {
     coverageSince,

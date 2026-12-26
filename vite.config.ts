@@ -17,14 +17,16 @@ const config = defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{
-            // Keep generated commodity histories out of the shared runtime chunk.
-            name: (id) => {
-              const commodity = /[\\/]data[\\/]trends[\\/]([a-z-]+)\.gen\.ts$/.exec(id)?.[1]
-              return commodity == null ? null : `trend-${commodity}`
+          groups: [
+            {
+              // Keep generated commodity histories out of the shared runtime chunk.
+              name: (id) => {
+                const commodity = /[\\/]data[\\/]trends[\\/]([a-z-]+)\.gen\.ts$/.exec(id)?.[1]
+                return commodity == null ? null : `trend-${commodity}`
+              },
+              test: /[\\/]data[\\/]trends[\\/]/,
             },
-            test: /[\\/]data[\\/]trends[\\/]/,
-          }],
+          ],
         },
       },
     },

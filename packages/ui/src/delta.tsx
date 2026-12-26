@@ -68,7 +68,11 @@ export function Delta({ direction, children, className, settle = false }: DeltaP
   return (
     <span className={cn("tabular-nums font-semibold", directionTextClass(direction), className)}>
       <span aria-hidden="true">
-        {settle ? <span className={settleGlyphClass(direction)}>{directionGlyph(direction)}</span> : directionGlyph(direction)}{" "}
+        {settle ? (
+          <span className={settleGlyphClass(direction)}>{directionGlyph(direction)}</span>
+        ) : (
+          directionGlyph(direction)
+        )}{" "}
       </span>
       {children}
     </span>

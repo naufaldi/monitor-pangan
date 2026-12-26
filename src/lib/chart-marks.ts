@@ -10,10 +10,7 @@ export type SeriesMark = {
   price: number | null
 }
 
-export function seriesMarks(
-  dates: readonly string[],
-  prices: ReadonlyMap<string, number>,
-): SeriesMark[] {
+export function seriesMarks(dates: readonly string[], prices: ReadonlyMap<string, number>): SeriesMark[] {
   const marks: SeriesMark[] = []
   let previous: number | null = null
   dates.forEach((date, index) => {
@@ -22,10 +19,7 @@ export function seriesMarks(
       marks.push({ index, date, kind: "gap", price: null })
       return
     }
-    const kind =
-      previous == null || previous === 0
-        ? "flat"
-        : trendDirection(((price - previous) / previous) * 100)
+    const kind = previous == null || previous === 0 ? "flat" : trendDirection(((price - previous) / previous) * 100)
     marks.push({ index, date, kind, price })
     previous = price
   })

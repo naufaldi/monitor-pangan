@@ -1,5 +1,15 @@
 import type { ReactNode } from "react"
-import { Button, Comparison, Delta, PriceTag, SectionHeader, Stat, StatList, StatusMessage, cardClass } from "@monitor-pangan/ui"
+import {
+  Button,
+  Comparison,
+  Delta,
+  PriceTag,
+  SectionHeader,
+  Stat,
+  StatList,
+  StatusMessage,
+  cardClass,
+} from "@monitor-pangan/ui"
 import { formatDateShort, formatPct, formatPrice, formatRupiah } from "#/lib/format.ts"
 import { nationalComparison, nationalComparisonText } from "#/lib/national-comparison.ts"
 import { changeCopy } from "#/lib/price-tag.ts"
@@ -26,11 +36,26 @@ type ProvincePanelProps = {
   settleKey?: string | null
 }
 
-function ChangeLine({ change, unit, scopeName, settleKey }: { change: SurveyChange; unit: PriceUnit; scopeName: string; settleKey: string | null }) {
+function ChangeLine({
+  change,
+  unit,
+  scopeName,
+  settleKey,
+}: {
+  change: SurveyChange
+  unit: PriceUnit
+  scopeName: string
+  settleKey: string | null
+}) {
   switch (change.kind) {
     case "pair":
       return (
-        <Delta key={settleKey ?? "settled"} direction={change.direction} settle={settleKey != null} className="font-bold">
+        <Delta
+          key={settleKey ?? "settled"}
+          direction={change.direction}
+          settle={settleKey != null}
+          className="font-bold"
+        >
           {changeCopy(change, unit)}
         </Delta>
       )
@@ -73,14 +98,21 @@ export function ProvincePanel({
   settleKey = null,
 }: ProvincePanelProps) {
   const art = commodityId != null && hasCommodityArt(commodityId) ? <CommodityArt commodityId={commodityId} /> : null
-  const range = min == null || max == null ? null : (
-    <StatList className="@xl:grid-cols-1 lg:grid-cols-2">
-      <Stat label="Termurah" value={formatPrice(min, unit)} hint="antarprovinsi" />
-      <Stat label="Termahal" value={formatPrice(max, unit)} hint="antarprovinsi" />
-    </StatList>
-  )
-  const national = onNational == null ? null : <Button variant="rect" className="mt-3" onClick={onNational}>Kembali ke nasional</Button>
-  const changeNode = (scopeName: string) => change == null ? null : <ChangeLine change={change} unit={unit} scopeName={scopeName} settleKey={settleKey} />
+  const range =
+    min == null || max == null ? null : (
+      <StatList className="@xl:grid-cols-1 lg:grid-cols-2">
+        <Stat label="Termurah" value={formatPrice(min, unit)} hint="antarprovinsi" />
+        <Stat label="Termahal" value={formatPrice(max, unit)} hint="antarprovinsi" />
+      </StatList>
+    )
+  const national =
+    onNational == null ? null : (
+      <Button variant="rect" className="mt-3" onClick={onNational}>
+        Kembali ke nasional
+      </Button>
+    )
+  const changeNode = (scopeName: string) =>
+    change == null ? null : <ChangeLine change={change} unit={unit} scopeName={scopeName} settleKey={settleKey} />
 
   if (provinceName == null) {
     if (average == null) {
@@ -106,11 +138,13 @@ export function ProvincePanel({
         change={changeNode("nasional")}
         meta={changeMeta(change, date)}
         stub={range}
-        footer={<>
-          {note != null ? <p className="text-xs text-slate">{note}</p> : null}
-          <p className="mt-2 text-sm text-slate">Klik provinsi di peta untuk melihat detail harganya.</p>
-          {action}
-        </>}
+        footer={
+          <>
+            {note != null ? <p className="text-xs text-slate">{note}</p> : null}
+            <p className="mt-2 text-sm text-slate">Klik provinsi di peta untuk melihat detail harganya.</p>
+            {action}
+          </>
+        }
       />
     )
   }
@@ -125,7 +159,10 @@ export function ProvincePanel({
         <StatusMessage tone="empty" title="Tidak ada data" bare className="mt-3 px-0 py-0">
           Provinsi ini tidak disurvei PIHPS pada tanggal ini, atau sumbernya kosong.
         </StatusMessage>
-        <div className="flex flex-wrap gap-2">{action}{national}</div>
+        <div className="flex flex-wrap gap-2">
+          {action}
+          {national}
+        </div>
       </aside>
     )
   }
@@ -143,17 +180,24 @@ export function ProvincePanel({
       change={changeNode(provinceName)}
       meta={changeMeta(change, date)}
       stub={range}
-      footer={<>
-        {comparison != null && average != null ? <>
-          <p className="text-base">
-            <Comparison relation={comparison.relation}>{nationalComparisonText(comparison, unit)}</Comparison>
-          </p>
-          <p className="tabular-nums mt-1 text-sm text-slate">
-            {formatPct(comparison.pct)} vs rata-rata nasional {formatPrice(average, unit)} pada tanggal yang sama
-          </p>
-        </> : null}
-        <div className="flex flex-wrap gap-2">{action}{national}</div>
-      </>}
+      footer={
+        <>
+          {comparison != null && average != null ? (
+            <>
+              <p className="text-base">
+                <Comparison relation={comparison.relation}>{nationalComparisonText(comparison, unit)}</Comparison>
+              </p>
+              <p className="tabular-nums mt-1 text-sm text-slate">
+                {formatPct(comparison.pct)} vs rata-rata nasional {formatPrice(average, unit)} pada tanggal yang sama
+              </p>
+            </>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {action}
+            {national}
+          </div>
+        </>
+      }
     />
   )
 }

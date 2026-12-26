@@ -14,7 +14,14 @@ type SelectedProvinceSummaryProps = {
 }
 
 /** Compact result for the selected province, placed beside the control that selected it. */
-export function SelectedProvinceSummary({ provinceName, price, average, unit, date, action }: SelectedProvinceSummaryProps) {
+export function SelectedProvinceSummary({
+  provinceName,
+  price,
+  average,
+  unit,
+  date,
+  action,
+}: SelectedProvinceSummaryProps) {
   const comparison = nationalComparison(price, average)
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
@@ -22,10 +29,16 @@ export function SelectedProvinceSummary({ provinceName, price, average, unit, da
         <p className="tabular-nums">
           <span className="font-semibold">{provinceName}</span>
           {" · "}
-          {price == null ? <span className="text-slate">Tidak ada data pada {formatDateShort(date)}</span> : <span className="font-semibold">{formatPrice(price, unit)}</span>}
+          {price == null ? (
+            <span className="text-slate">Tidak ada data pada {formatDateShort(date)}</span>
+          ) : (
+            <span className="font-semibold">{formatPrice(price, unit)}</span>
+          )}
         </p>
         {comparison != null ? (
-          <p><Comparison relation={comparison.relation}>{nationalComparisonText(comparison, unit)}</Comparison></p>
+          <p>
+            <Comparison relation={comparison.relation}>{nationalComparisonText(comparison, unit)}</Comparison>
+          </p>
         ) : null}
       </div>
       {action}

@@ -1,11 +1,6 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import {
-  DEFAULT_TIMEFRAME,
-  TIMEFRAMES,
-  timeframeById,
-  windowRange,
-} from "./chart-window.ts"
+import { DEFAULT_TIMEFRAME, TIMEFRAMES, timeframeById, windowRange } from "./chart-window.ts"
 
 it.effect("exposes Indonesian chip labels without 3H and defaults to Semua", () =>
   Effect.sync(() => {

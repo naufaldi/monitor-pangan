@@ -7,28 +7,52 @@ import type { Snapshot } from "#/data/provider.ts"
 import { ProvinceComparison, type ProvinceComparisonRow } from "./ProvinceComparison.tsx"
 
 function visibleText(html: string): string {
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
 const commodity = (id: string) => COMMODITIES.find((item) => item.id === id)!
 const ready = (id: string, date: string): ProvinceComparisonRow["current"] => ({
   status: "ready",
-  snapshot: { date, commodity: commodity(id), nationalAvg: null, pricedCount: 31, rows: Array.from({ length: 38 }) } as unknown as Snapshot,
+  snapshot: {
+    date,
+    commodity: commodity(id),
+    nationalAvg: null,
+    pricedCount: 31,
+    rows: Array.from({ length: 38 }),
+  } as unknown as Snapshot,
 })
 
-const row = (id: string, price: number | null, national: number | null, previousPrice: number | null): ProvinceComparisonRow => ({
+const row = (
+  id: string,
+  price: number | null,
+  national: number | null,
+  previousPrice: number | null,
+): ProvinceComparisonRow => ({
   commodity: commodity(id),
   current: ready(id, "2026-09-16"),
   previous: ready(id, "2026-09-15"),
-  price, national, previousPrice,
+  price,
+  national,
+  previousPrice,
   nationalPct: price != null && national != null ? ((price - national) / national) * 100 : null,
   changePct: price != null && previousPrice != null ? ((price - previousPrice) / previousPrice) * 100 : null,
 })
 
-const render = (rows: ProvinceComparisonRow[]) => visibleText(renderToStaticMarkup(createElement(ProvinceComparison, {
-  rows, provinceName: "Kepulauan Bangka Belitung", date: "2026-09-16", previousDate: "2026-09-15",
-  actions: (item: ProvinceComparisonRow) => createElement("a", { href: `#${item.commodity.id}` }, "Peta"),
-})))
+const render = (rows: ProvinceComparisonRow[]) =>
+  visibleText(
+    renderToStaticMarkup(
+      createElement(ProvinceComparison, {
+        rows,
+        provinceName: "Kepulauan Bangka Belitung",
+        date: "2026-09-16",
+        previousDate: "2026-09-15",
+        actions: (item: ProvinceComparisonRow) => createElement("a", { href: `#${item.commodity.id}` }, "Peta"),
+      }),
+    ),
+  )
 
 it.effect("national column names the reference in words instead of a movement glyph", () =>
   Effect.sync(() => {

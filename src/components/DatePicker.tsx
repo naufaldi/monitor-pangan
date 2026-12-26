@@ -63,11 +63,7 @@ export function DatePicker({ dates, value, onChange }: DatePickerProps) {
         Tanggal · hari perdagangan (Senin–Jumat)
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Tanggal data"
-          className="flex shrink-0 items-center gap-2"
-        >
+        <div role="group" aria-label="Tanggal data" className="flex shrink-0 items-center gap-2">
           <Button
             variant="rect"
             aria-label="Tanggal sebelumnya"
@@ -98,7 +94,10 @@ export function DatePicker({ dates, value, onChange }: DatePickerProps) {
                 openDatePicker(e.currentTarget)
               }
             }}
-            className={cn("tabular-nums h-11 w-[9.25rem] shrink-0 px-2 py-0 hover:bg-muted active:bg-selected", controlFeedback)}
+            className={cn(
+              "tabular-nums h-11 w-[9.25rem] shrink-0 px-2 py-0 hover:bg-muted active:bg-selected",
+              controlFeedback,
+            )}
           />
           <Button
             variant="rect"

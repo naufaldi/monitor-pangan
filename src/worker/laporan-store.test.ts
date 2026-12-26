@@ -82,9 +82,14 @@ const memoryBucket = (beforeGet: () => Promise<void>) => {
   return { bucket, objects, puts, gets }
 }
 
-const harness = (presign: boolean | "fail", legacy = false, beforeGet: () => Promise<void> = () => Promise.resolve()) => {
+const harness = (
+  presign: boolean | "fail",
+  legacy = false,
+  beforeGet: () => Promise<void> = () => Promise.resolve(),
+) => {
   const raw = new DatabaseSync(":memory:")
-  for (const statement of migrationStatements()) raw.exec(legacy ? statement.replace(",\n  receipt_token_hash TEXT", "") : statement)
+  for (const statement of migrationStatements())
+    raw.exec(legacy ? statement.replace(",\n  receipt_token_hash TEXT", "") : statement)
   const photos = memoryBucket(beforeGet)
   const edge: LaporanEdge["Type"] = {
     siteKey: "site-key",
@@ -113,7 +118,8 @@ const harness = (presign: boolean | "fail", legacy = false, beforeGet: () => Pro
       ),
     )
   const count = (table: string) => Number((raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n)
-  const cell = (sql: string, ...values: unknown[]) => raw.prepare(sql).get(...(values as never[])) as Record<string, unknown>
+  const cell = (sql: string, ...values: unknown[]) =>
+    raw.prepare(sql).get(...(values as never[])) as Record<string, unknown>
   return { raw, photos, call, count, cell }
 }
 
@@ -146,105 +152,166 @@ const post = (origin: ReturnType<typeof harness>, id: string, patch?: Record<str
 
 const ADMIN_ORIGIN = "https://monitor.naufaldi.com"
 /** A signed admin session cookie plus the same-origin header browsers send on writes. */
-const auth = () => issueSession().pipe(
-  Effect.provide(adminAuth),
-  Effect.orDie,
-  Effect.map((value) => ({ cookie: `mp_admin=${value}`, origin: ADMIN_ORIGIN })),
-)
-const forgedAuth = () => ({ cookie: "mp_admin=v1.9999999999999.00000000000000000000000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", origin: ADMIN_ORIGIN })
+const auth = () =>
+  issueSession().pipe(
+    Effect.provide(adminAuth),
+    Effect.orDie,
+    Effect.map((value) => ({ cookie: `mp_admin=${value}`, origin: ADMIN_ORIGIN })),
+  )
+const forgedAuth = () => ({
+  cookie: "mp_admin=v1.9999999999999.00000000000000000000000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  origin: ADMIN_ORIGIN,
+})
 
-const receipt = (origin: ReturnType<typeof harness>, id: string, token?: string) => origin.call(new Request(
-  `https://monitor.naufaldi.com/api/laporan/status?id=${id}`,
-  { headers: token == null ? {} : { "x-report-receipt": token } },
-))
+const receipt = (origin: ReturnType<typeof harness>, id: string, token?: string) =>
+  origin.call(
+    new Request(`https://monitor.naufaldi.com/api/laporan/status?id=${id}`, {
+      headers: token == null ? {} : { "x-report-receipt": token },
+    }),
+  )
 
-it.effect("new private receipts follow persisted decisions without leaking report details", () => Effect.gen(function* () {
-  const origin = harness(true)
-  const id = crypto.randomUUID()
-  const submitted = yield* bodyOf(yield* post(origin, id, { alias: "private-alias", photo: true }))
-  const token = String(submitted.receiptToken)
-  assert.match(token, /^[0-9a-f]{64}$/)
-  const stored = origin.cell("SELECT receipt_token_hash FROM laporan_warga WHERE id = ?", id)
-  assert.match(String(stored.receipt_token_hash), /^[0-9a-f]{64}$/)
-  assert.notStrictEqual(stored.receipt_token_hash, token)
-  for (const [action, status] of [[null, "pending"], ["approve", "reviewed"], ["takedown", "rejected"]] as const) {
-    if (action != null) {
-      const decision = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-        method: "POST", headers: yield* auth(), body: JSON.stringify(action === "approve" ? { id, action, evidence: "none" } : { id, action, note: "private-internal-note" }),
-      }))
-      assert.strictEqual(decision.status, 200)
+it.effect("new private receipts follow persisted decisions without leaking report details", () =>
+  Effect.gen(function* () {
+    const origin = harness(true)
+    const id = crypto.randomUUID()
+    const submitted = yield* bodyOf(yield* post(origin, id, { alias: "private-alias", photo: true }))
+    const token = String(submitted.receiptToken)
+    assert.match(token, /^[0-9a-f]{64}$/)
+    const stored = origin.cell("SELECT receipt_token_hash FROM laporan_warga WHERE id = ?", id)
+    assert.match(String(stored.receipt_token_hash), /^[0-9a-f]{64}$/)
+    assert.notStrictEqual(stored.receipt_token_hash, token)
+    for (const [action, status] of [
+      [null, "pending"],
+      ["approve", "reviewed"],
+      ["takedown", "rejected"],
+    ] as const) {
+      if (action != null) {
+        const decision = yield* origin.call(
+          new Request("https://monitor.naufaldi.com/api/admin/decide", {
+            method: "POST",
+            headers: yield* auth(),
+            body: JSON.stringify(
+              action === "approve" ? { id, action, evidence: "none" } : { id, action, note: "private-internal-note" },
+            ),
+          }),
+        )
+        assert.strictEqual(decision.status, 200)
+      }
+      const photoReads = origin.photos.gets.length
+      const response = yield* receipt(origin, id, token)
+      assert.strictEqual(origin.photos.gets.length, photoReads)
+      assert.strictEqual(response.status, 200)
+      assert.ok(response.headers.get("cache-control")?.includes("no-store"))
+      const payload = yield* bodyOf(response)
+      assert.deepStrictEqual(payload, { status })
+      const serialized = JSON.stringify(payload)
+      for (const secret of [token, "private-alias", "private-internal-note", "pending/", "decided/", SECRET])
+        assert.ok(!serialized.includes(secret))
     }
-    const photoReads = origin.photos.gets.length
-    const response = yield* receipt(origin, id, token)
-    assert.strictEqual(origin.photos.gets.length, photoReads)
-    assert.strictEqual(response.status, 200)
-    assert.ok(response.headers.get("cache-control")?.includes("no-store"))
-    const payload = yield* bodyOf(response)
-    assert.deepStrictEqual(payload, { status })
-    const serialized = JSON.stringify(payload)
-    for (const secret of [token, "private-alias", "private-internal-note", "pending/", "decided/", SECRET]) assert.ok(!serialized.includes(secret))
-  }
-  assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`, { headers: { "x-report-receipt": token } }))).status, 404)
-  assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: { "x-report-receipt": token } }))).status, 401)
-}))
+    assert.strictEqual(
+      (yield* origin.call(
+        new Request(`https://monitor.naufaldi.com/foto/${id}`, { headers: { "x-report-receipt": token } }),
+      )).status,
+      404,
+    )
+    assert.strictEqual(
+      (yield* origin.call(
+        new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: { "x-report-receipt": token } }),
+      )).status,
+      401,
+    )
+  }),
+)
 
-it.effect("wrong, missing, old-row and unknown-id receipts have the same generic denial", () => Effect.gen(function* () {
-  const origin = harness(false)
-  const id = crypto.randomUUID()
-  const submitted = yield* bodyOf(yield* post(origin, id))
-  const token = String(submitted.receiptToken)
-  const responses = [yield* receipt(origin, id), yield* receipt(origin, id, "0".repeat(64)), yield* receipt(origin, crypto.randomUUID(), token)]
-  origin.raw.prepare("UPDATE laporan_warga SET receipt_token_hash = NULL WHERE id = ?").run(id)
-  responses.push(yield* receipt(origin, id, token))
-  for (const response of responses) {
-    assert.strictEqual(response.status, 404)
-    assert.deepStrictEqual(yield* bodyOf(response), { error: "receipt_unavailable" })
-    assert.ok(response.headers.get("cache-control")?.includes("no-store"))
-  }
-}))
+it.effect("wrong, missing, old-row and unknown-id receipts have the same generic denial", () =>
+  Effect.gen(function* () {
+    const origin = harness(false)
+    const id = crypto.randomUUID()
+    const submitted = yield* bodyOf(yield* post(origin, id))
+    const token = String(submitted.receiptToken)
+    const responses = [
+      yield* receipt(origin, id),
+      yield* receipt(origin, id, "0".repeat(64)),
+      yield* receipt(origin, crypto.randomUUID(), token),
+    ]
+    origin.raw.prepare("UPDATE laporan_warga SET receipt_token_hash = NULL WHERE id = ?").run(id)
+    responses.push(yield* receipt(origin, id, token))
+    for (const response of responses) {
+      assert.strictEqual(response.status, 404)
+      assert.deepStrictEqual(yield* bodyOf(response), { error: "receipt_unavailable" })
+      assert.ok(response.headers.get("cache-control")?.includes("no-store"))
+    }
+  }),
+)
 
-it.effect("submission retries cannot replace or disclose the existing receipt secret", () => Effect.gen(function* () {
-  const origin = harness(false)
-  const id = crypto.randomUUID()
-  const first = yield* bodyOf(yield* post(origin, id))
-  const token = String(first.receiptToken)
-  yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-    method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "none" }),
-  }))
-  const stored = origin.cell("SELECT receipt_token_hash, price FROM laporan_warga WHERE id = ?", id)
-  const second = yield* bodyOf(yield* post(origin, id, { price: 90000 }))
-  assert.strictEqual(second.receiptToken, null)
-  assert.strictEqual(second.status, "pending", "submission replay must not disclose persisted moderation status")
-  assert.deepStrictEqual(origin.cell("SELECT receipt_token_hash, price FROM laporan_warga WHERE id = ?", id), stored)
-  assert.strictEqual(origin.count("laporan_warga"), 1)
-  assert.deepStrictEqual(yield* bodyOf(yield* receipt(origin, id, token)), { status: "reviewed" })
-  assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/api/laporan/status?id=${id}&token=${token}`))).status, 404)
-}))
+it.effect("submission retries cannot replace or disclose the existing receipt secret", () =>
+  Effect.gen(function* () {
+    const origin = harness(false)
+    const id = crypto.randomUUID()
+    const first = yield* bodyOf(yield* post(origin, id))
+    const token = String(first.receiptToken)
+    yield* origin.call(
+      new Request("https://monitor.naufaldi.com/api/admin/decide", {
+        method: "POST",
+        headers: yield* auth(),
+        body: JSON.stringify({ id, action: "approve", evidence: "none" }),
+      }),
+    )
+    const stored = origin.cell("SELECT receipt_token_hash, price FROM laporan_warga WHERE id = ?", id)
+    const second = yield* bodyOf(yield* post(origin, id, { price: 90000 }))
+    assert.strictEqual(second.receiptToken, null)
+    assert.strictEqual(second.status, "pending", "submission replay must not disclose persisted moderation status")
+    assert.deepStrictEqual(origin.cell("SELECT receipt_token_hash, price FROM laporan_warga WHERE id = ?", id), stored)
+    assert.strictEqual(origin.count("laporan_warga"), 1)
+    assert.deepStrictEqual(yield* bodyOf(yield* receipt(origin, id, token)), { status: "reviewed" })
+    assert.strictEqual(
+      (yield* origin.call(new Request(`https://monitor.naufaldi.com/api/laporan/status?id=${id}&token=${token}`)))
+        .status,
+      404,
+    )
+  }),
+)
 
-it.effect("cold migration adds a nullable receipt column without granting old reports access", () => Effect.gen(function* () {
-  const origin = harness(false, true)
-  const id = crypto.randomUUID()
-  origin.raw.prepare(`INSERT INTO laporan_warga (id, commodity_id, outlet, price, place_code, seen_on, alias, status, submitted_at)
-    VALUES (?, 'beras', 'pasar', 16000, '3273', '2026-10-23', 'existing-alias', 'pending', '2026-10-23T00:00:00Z')`).run(id)
-  const denied = yield* receipt(origin, id, "a".repeat(64))
-  assert.strictEqual(denied.status, 404)
-  const saved = yield* bodyOf(yield* post(origin, id))
-  assert.strictEqual(saved.receiptToken, null)
-  assert.deepStrictEqual(origin.cell("SELECT price, alias, status, receipt_token_hash FROM laporan_warga WHERE id = ?", id),
-    Object.assign(Object.create(null), { price: 16000, alias: "existing-alias", status: "pending", receipt_token_hash: null }))
-  const fresh = yield* bodyOf(yield* post(origin, crypto.randomUUID()))
-  assert.match(String(fresh.receiptToken), /^[0-9a-f]{64}$/)
-}))
+it.effect("cold migration adds a nullable receipt column without granting old reports access", () =>
+  Effect.gen(function* () {
+    const origin = harness(false, true)
+    const id = crypto.randomUUID()
+    origin.raw
+      .prepare(`INSERT INTO laporan_warga (id, commodity_id, outlet, price, place_code, seen_on, alias, status, submitted_at)
+    VALUES (?, 'beras', 'pasar', 16000, '3273', '2026-10-23', 'existing-alias', 'pending', '2026-10-23T00:00:00Z')`)
+      .run(id)
+    const denied = yield* receipt(origin, id, "a".repeat(64))
+    assert.strictEqual(denied.status, 404)
+    const saved = yield* bodyOf(yield* post(origin, id))
+    assert.strictEqual(saved.receiptToken, null)
+    assert.deepStrictEqual(
+      origin.cell("SELECT price, alias, status, receipt_token_hash FROM laporan_warga WHERE id = ?", id),
+      Object.assign(Object.create(null), {
+        price: 16000,
+        alias: "existing-alias",
+        status: "pending",
+        receipt_token_hash: null,
+      }),
+    )
+    const fresh = yield* bodyOf(yield* post(origin, crypto.randomUUID()))
+    assert.match(String(fresh.receiptToken), /^[0-9a-f]{64}$/)
+  }),
+)
 
-it.effect("concurrent same-id retries issue at most one usable capability", () => Effect.gen(function* () {
-  const origin = harness(false)
-  const id = crypto.randomUUID()
-  const results = yield* Effect.all([post(origin, id).pipe(Effect.flatMap(bodyOf)), post(origin, id).pipe(Effect.flatMap(bodyOf))], { concurrency: 2 })
-  const issued = results.filter((result) => result.receiptToken != null)
-  assert.strictEqual(issued.length, 1)
-  assert.strictEqual(origin.count("laporan_warga"), 1)
-  assert.strictEqual((yield* receipt(origin, id, String(issued[0]!.receiptToken))).status, 200)
-}))
+it.effect("concurrent same-id retries issue at most one usable capability", () =>
+  Effect.gen(function* () {
+    const origin = harness(false)
+    const id = crypto.randomUUID()
+    const results = yield* Effect.all(
+      [post(origin, id).pipe(Effect.flatMap(bodyOf)), post(origin, id).pipe(Effect.flatMap(bodyOf))],
+      { concurrency: 2 },
+    )
+    const issued = results.filter((result) => result.receiptToken != null)
+    assert.strictEqual(issued.length, 1)
+    assert.strictEqual(origin.count("laporan_warga"), 1)
+    assert.strictEqual((yield* receipt(origin, id, String(issued[0]!.receiptToken))).status, 200)
+  }),
+)
 
 it.effect("schema.sql and the worker migration share the laporan_warga statements", () =>
   Effect.sync(() => {
@@ -259,7 +326,10 @@ it.effect("schema.sql and the worker migration share the laporan_warga statement
     }
     assert.deepStrictEqual(
       lifecycle.rules.map((rule) => [rule.conditions.prefix, rule.deleteObjectsTransition.condition.maxAge]),
-      [["decided/", 2592000], ["pending/", 2592000]],
+      [
+        ["decided/", 2592000],
+        ["pending/", 2592000],
+      ],
     )
   }),
 )
@@ -346,9 +416,7 @@ it.effect("the public payload is reviewed rows only and admin calls need the sec
       }),
     )
     assert.strictEqual(reject.status, 200)
-    const listed = yield* origin.call(
-      new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=1"),
-    )
+    const listed = yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=1"))
     assert.strictEqual(listed.status, 200)
     const payload = yield* bodyOf(listed)
     const rows = payload.rows as Array<Record<string, unknown>>
@@ -359,7 +427,7 @@ it.effect("the public payload is reviewed rows only and admin calls need the sec
     assert.strictEqual("reviewNote" in (rows[0] ?? {}), false)
     assert.strictEqual("photoKey" in (rows[0] ?? {}), false)
     const ritel = yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=ritel&window=1"))
-    const ritelRows = ((yield* bodyOf(ritel)).rows as unknown[])
+    const ritelRows = (yield* bodyOf(ritel)).rows as unknown[]
     assert.strictEqual(ritelRows.length, 0)
     const foto = yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${pendingId}`))
     assert.strictEqual(foto.status, 404)
@@ -430,11 +498,18 @@ it.effect("a failed decision write leaves the pending photo available for retry"
     yield* post(origin, id, { photo: true })
     origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([1, 2, 3]))
     const headers = yield* auth()
-    const approve = () => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers, body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
-    }))
+    const approve = () =>
+      origin.call(
+        new Request("https://monitor.naufaldi.com/api/admin/decide", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
+        }),
+      )
 
-    origin.raw.exec("CREATE TRIGGER fail_review BEFORE UPDATE OF reviewed_at ON laporan_warga BEGIN SELECT RAISE(ABORT, 'write failed'); END;")
+    origin.raw.exec(
+      "CREATE TRIGGER fail_review BEFORE UPDATE OF reviewed_at ON laporan_warga BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
+    )
     assert.strictEqual((yield* approve()).status, 500)
     assert.strictEqual(origin.cell("SELECT status FROM laporan_warga WHERE id = ?", id).status, "pending")
     assert.deepStrictEqual([...(origin.photos.objects.get(`pending/${id}.jpg`) ?? [])], [1, 2, 3])
@@ -529,7 +604,7 @@ it.effect("the queue is oldest first and names a missing PIHPS hint", () =>
     const response = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() }),
     )
-    const items = ((yield* bodyOf(response)).items as Array<Record<string, unknown>>)
+    const items = (yield* bodyOf(response)).items as Array<Record<string, unknown>>
     assert.strictEqual(items[0]?.id, older)
     assert.strictEqual(items[0]?.pihpsPrice, null)
     assert.strictEqual(items[1]?.id, newer)
@@ -573,9 +648,11 @@ it.effect("hasPhoto flips off after 30 days and older pages stay reachable", () 
     const next = String(page.resumeCursor ?? "")
     assert.ok(next.length > 0)
     const older = yield* origin.call(
-      new Request(`https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0&limit=1&cursor=${encodeURIComponent(next)}`),
+      new Request(
+        `https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0&limit=1&cursor=${encodeURIComponent(next)}`,
+      ),
     )
-    const olderRows = ((yield* bodyOf(older)).rows as Array<Record<string, unknown>>)
+    const olderRows = (yield* bodyOf(older)).rows as Array<Record<string, unknown>>
     assert.strictEqual(olderRows[0]?.id, oldId)
     assert.strictEqual(olderRows[0]?.hasPhoto, false)
     assert.strictEqual(olderRows[0]?.evidence, "receipt")
@@ -617,15 +694,21 @@ it.effect("reviewed history filters accepted and rejected decisions with their n
     const withdrawnId = "88888888-8888-4888-8888-888888888883"
     for (const id of [acceptedId, rejectedId, withdrawnId]) yield* post(origin, id)
     const headers = yield* auth()
-    const decide = (body: Record<string, unknown>) => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers, body: JSON.stringify(body),
-    }))
+    const decide = (body: Record<string, unknown>) =>
+      origin.call(
+        new Request("https://monitor.naufaldi.com/api/admin/decide", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+        }),
+      )
     yield* decide({ id: acceptedId, action: "approve", evidence: "receipt" })
     yield* decide({ id: withdrawnId, action: "approve", evidence: "board" })
     yield* TestClock.adjust("1 hour")
     yield* decide({ id: rejectedId, action: "reject", note: "foto tidak jelas" })
     yield* decide({ id: withdrawnId, action: "takedown", note: "harga salah ketik" })
-    const page = (query: string) => origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
+    const page = (query: string) =>
+      origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
     const ids = (body: Record<string, unknown>) => (body.rows as Array<Record<string, unknown>>).map((row) => row.id)
     assert.deepStrictEqual(ids(yield* bodyOf(yield* page(""))), [acceptedId])
     assert.deepStrictEqual(ids(yield* bodyOf(yield* page("?status=reviewed"))), [acceptedId])
@@ -633,20 +716,25 @@ it.effect("reviewed history filters accepted and rejected decisions with their n
     assert.deepStrictEqual([...ids(rejected)].sort(), [rejectedId, withdrawnId].sort())
     const notes = (rejected.rows as Array<Record<string, unknown>>).map((row) => row.reviewNote).sort()
     assert.deepStrictEqual(notes, ["foto tidak jelas", "harga salah ketik"])
-    for (const row of rejected.rows as Array<Record<string, unknown>>) assert.strictEqual(row.reviewedAt, "2026-10-08T02:00:00.000Z")
+    for (const row of rejected.rows as Array<Record<string, unknown>>)
+      assert.strictEqual(row.reviewedAt, "2026-10-08T02:00:00.000Z")
     assert.strictEqual((yield* page("?status=pending")).status, 400)
   }),
 )
-
 
 it.effect("history cursors only continue the decision filter that issued them", () =>
   Effect.gen(function* () {
     const origin = harness(false)
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T01:00:00.000Z"))
     const headers = yield* auth()
-    const decide = (body: Record<string, unknown>) => origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers, body: JSON.stringify(body),
-    }))
+    const decide = (body: Record<string, unknown>) =>
+      origin.call(
+        new Request("https://monitor.naufaldi.com/api/admin/decide", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+        }),
+      )
     for (let index = 0; index < 21; index++) {
       const id = `99999999-9999-4999-8999-${String(index).padStart(12, "0")}`
       yield* post(origin, id)
@@ -659,7 +747,8 @@ it.effect("history cursors only continue the decision filter that issued them", 
       yield* TestClock.adjust("1 minute")
       yield* decide({ id, action: "reject", note: "contoh" })
     }
-    const page = (query: string) => origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
+    const page = (query: string) =>
+      origin.call(new Request(`https://monitor.naufaldi.com/api/admin/reviewed${query}`, { headers }))
     const accepted = yield* bodyOf(yield* page("?status=reviewed"))
     const cursor = String(accepted.nextCursor)
     assert.notStrictEqual(accepted.nextCursor, null)
@@ -679,18 +768,28 @@ it.effect("an approved photo is served until 30 days after review and never afte
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
     yield* post(origin, id, { photo: true })
     origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([5, 6]))
-    const approve = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
-    }))
+    const approve = yield* origin.call(
+      new Request("https://monitor.naufaldi.com/api/admin/decide", {
+        method: "POST",
+        headers: yield* auth(),
+        body: JSON.stringify({ id, action: "approve", evidence: "receipt" }),
+      }),
+    )
     assert.strictEqual(approve.status, 200)
     const publicPhoto = () => origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))
-    const adminPhoto = () => Effect.gen(function* () {
-      return yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }))
-    })
-    const listed = () => Effect.gen(function* () {
-      const page = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0")))
-      return (page.rows as Array<Record<string, unknown>>).find((row) => row.id === id)
-    })
+    const adminPhoto = () =>
+      Effect.gen(function* () {
+        return yield* origin.call(
+          new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }),
+        )
+      })
+    const listed = () =>
+      Effect.gen(function* () {
+        const page = yield* bodyOf(
+          yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0")),
+        )
+        return (page.rows as Array<Record<string, unknown>>).find((row) => row.id === id)
+      })
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:00:00.000Z"))
     const hourBefore = yield* publicPhoto()
@@ -722,9 +821,15 @@ it.effect("an approved photo is served until 30 days after review and never afte
 
     assert.deepStrictEqual([...(origin.photos.objects.get(`decided/${id}.jpg`) ?? [])], [5, 6])
     const row = origin.cell("SELECT status, evidence, photo_key, reviewed_at FROM laporan_warga WHERE id = ?", id)
-    assert.deepStrictEqual({ ...row }, {
-      status: "reviewed", evidence: "receipt", photo_key: `decided/${id}.jpg`, reviewed_at: "2026-10-08T03:00:00.000Z",
-    })
+    assert.deepStrictEqual(
+      { ...row },
+      {
+        status: "reviewed",
+        evidence: "receipt",
+        photo_key: `decided/${id}.jpg`,
+        reviewed_at: "2026-10-08T03:00:00.000Z",
+      },
+    )
     const unsigned = yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`))
     assert.strictEqual(unsigned.status, 401)
   }),
@@ -739,21 +844,35 @@ it.effect("a takedown never brings back an expired or missing photo", () =>
     for (const id of [expiredId, goneId]) {
       yield* post(origin, id, { photo: true })
       origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([8]))
-      const approve = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-        method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "board" }),
-      }))
+      const approve = yield* origin.call(
+        new Request("https://monitor.naufaldi.com/api/admin/decide", {
+          method: "POST",
+          headers: yield* auth(),
+          body: JSON.stringify({ id, action: "approve", evidence: "board" }),
+        }),
+      )
       assert.strictEqual(approve.status, 200)
     }
     origin.photos.objects.delete(`decided/${goneId}.jpg`)
-    const takedown = (id: string) => Effect.gen(function* () {
-      return yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-        method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "takedown", note: "tarik" }),
-      }))
-    })
-    const history = () => Effect.gen(function* () {
-      const page = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/reviewed?status=rejected", { headers: yield* auth() })))
-      return page.rows as Array<Record<string, unknown>>
-    })
+    const takedown = (id: string) =>
+      Effect.gen(function* () {
+        return yield* origin.call(
+          new Request("https://monitor.naufaldi.com/api/admin/decide", {
+            method: "POST",
+            headers: yield* auth(),
+            body: JSON.stringify({ id, action: "takedown", note: "tarik" }),
+          }),
+        )
+      })
+    const history = () =>
+      Effect.gen(function* () {
+        const page = yield* bodyOf(
+          yield* origin.call(
+            new Request("https://monitor.naufaldi.com/api/admin/reviewed?status=rejected", { headers: yield* auth() }),
+          ),
+        )
+        return page.rows as Array<Record<string, unknown>>
+      })
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-20T03:00:00.000Z"))
     assert.strictEqual((yield* takedown(goneId)).status, 200)
@@ -762,7 +881,9 @@ it.effect("a takedown never brings back an expired or missing photo", () =>
     const puts = origin.photos.puts.length
     assert.strictEqual((yield* takedown(expiredId)).status, 200)
     assert.strictEqual(origin.photos.puts.length, puts)
-    const adminRead = yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${expiredId}`, { headers: yield* auth() }))
+    const adminRead = yield* origin.call(
+      new Request(`https://monitor.naufaldi.com/api/admin/foto/${expiredId}`, { headers: yield* auth() }),
+    )
     assert.strictEqual(adminRead.status, 404)
 
     const rows = yield* history()
@@ -781,16 +902,23 @@ it.effect("a slow photo read that crosses the cutoff is not served or rewritten"
     const runtime = yield* Effect.runtime<never>()
     let readDelayMs = 0
     const origin = harness(true, false, () =>
-      readDelayMs === 0 ? Promise.resolve() : Runtime.runPromise(runtime)(TestClock.adjust(Duration.millis(readDelayMs))))
+      readDelayMs === 0
+        ? Promise.resolve()
+        : Runtime.runPromise(runtime)(TestClock.adjust(Duration.millis(readDelayMs))),
+    )
     const servedId = "9a9a9a9a-9a9a-49a9-89a9-9a9a9a9a9a9a"
     const takenDownId = "9b9b9b9b-9b9b-49b9-89b9-9b9b9b9b9b9b"
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
     for (const id of [servedId, takenDownId]) {
       yield* post(origin, id, { photo: true })
       origin.photos.objects.set(`pending/${id}.jpg`, Uint8Array.from([3]))
-      const approve = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-        method: "POST", headers: yield* auth(), body: JSON.stringify({ id, action: "approve", evidence: "none" }),
-      }))
+      const approve = yield* origin.call(
+        new Request("https://monitor.naufaldi.com/api/admin/decide", {
+          method: "POST",
+          headers: yield* auth(),
+          body: JSON.stringify({ id, action: "approve", evidence: "none" }),
+        }),
+      )
       assert.strictEqual(approve.status, 200)
     }
 
@@ -806,14 +934,20 @@ it.effect("a slow photo read that crosses the cutoff is not served or rewritten"
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
     const headers = yield* auth()
-    const slowAdmin = yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${servedId}`, { headers }))
+    const slowAdmin = yield* origin.call(
+      new Request(`https://monitor.naufaldi.com/api/admin/foto/${servedId}`, { headers }),
+    )
     assert.strictEqual(slowAdmin.status, 404)
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:59.000Z"))
     const puts = origin.photos.puts.length
-    const takedown = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers: yield* auth(), body: JSON.stringify({ id: takenDownId, action: "takedown", note: "tarik" }),
-    }))
+    const takedown = yield* origin.call(
+      new Request("https://monitor.naufaldi.com/api/admin/decide", {
+        method: "POST",
+        headers: yield* auth(),
+        body: JSON.stringify({ id: takenDownId, action: "takedown", note: "tarik" }),
+      }),
+    )
     assert.strictEqual(takedown.status, 200)
     assert.strictEqual(origin.photos.puts.length, puts)
     const row = origin.cell("SELECT status, review_note, photo_key FROM laporan_warga WHERE id = ?", takenDownId)
@@ -823,19 +957,27 @@ it.effect("a slow photo read that crosses the cutoff is not served or rewritten"
 
 const decideAs = (origin: ReturnType<typeof harness>, body: Record<string, unknown>) =>
   Effect.gen(function* () {
-    return yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/decide", {
-      method: "POST", headers: yield* auth(), body: JSON.stringify(body),
-    }))
+    return yield* origin.call(
+      new Request("https://monitor.naufaldi.com/api/admin/decide", {
+        method: "POST",
+        headers: yield* auth(),
+        body: JSON.stringify(body),
+      }),
+    )
   })
 
 const adminPhotoOf = (origin: ReturnType<typeof harness>, id: string) =>
   Effect.gen(function* () {
-    return yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }))
+    return yield* origin.call(
+      new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`, { headers: yield* auth() }),
+    )
   })
 
 const queueItem = (origin: ReturnType<typeof harness>, id: string) =>
   Effect.gen(function* () {
-    const queue = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() })))
+    const queue = yield* bodyOf(
+      yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: yield* auth() })),
+    )
     return (queue.items as Array<Record<string, unknown>>).find((item) => item.id === id)
   })
 
@@ -864,9 +1006,15 @@ it.effect("a pending photo is reviewable until 30 days after submission and neve
       assert.strictEqual(item?.price, 16000)
     }
     assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))).status, 404)
-    assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`))).status, 401)
+    assert.strictEqual(
+      (yield* origin.call(new Request(`https://monitor.naufaldi.com/api/admin/foto/${id}`))).status,
+      401,
+    )
     const row = origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id)
-    assert.deepStrictEqual({ ...row }, { status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z" })
+    assert.deepStrictEqual(
+      { ...row },
+      { status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z" },
+    )
   }),
 )
 
@@ -882,22 +1030,54 @@ it.effect("deciding an expired pending report keeps the decision but never repub
     }
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
-    assert.strictEqual((yield* decideAs(origin, { id: approvedId, action: "approve", evidence: "receipt" })).status, 200)
+    assert.strictEqual(
+      (yield* decideAs(origin, { id: approvedId, action: "approve", evidence: "receipt" })).status,
+      200,
+    )
     assert.strictEqual((yield* decideAs(origin, { id: rejectedId, action: "reject", note: "foto lama" })).status, 200)
 
-    assert.deepStrictEqual(origin.photos.puts.filter((key) => key.startsWith("decided/")), [])
+    assert.deepStrictEqual(
+      origin.photos.puts.filter((key) => key.startsWith("decided/")),
+      [],
+    )
     assert.deepStrictEqual([...origin.photos.objects.keys()], [])
-    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?", approvedId) }, {
-      status: "reviewed", evidence: "receipt", review_note: null, reviewed_at: "2026-10-08T03:00:00.000Z", photo_key: null,
-    })
-    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?", rejectedId) }, {
-      status: "rejected", evidence: null, review_note: "foto lama", reviewed_at: "2026-10-08T03:00:00.000Z", photo_key: null,
-    })
+    assert.deepStrictEqual(
+      {
+        ...origin.cell(
+          "SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?",
+          approvedId,
+        ),
+      },
+      {
+        status: "reviewed",
+        evidence: "receipt",
+        review_note: null,
+        reviewed_at: "2026-10-08T03:00:00.000Z",
+        photo_key: null,
+      },
+    )
+    assert.deepStrictEqual(
+      {
+        ...origin.cell(
+          "SELECT status, evidence, review_note, reviewed_at, photo_key FROM laporan_warga WHERE id = ?",
+          rejectedId,
+        ),
+      },
+      {
+        status: "rejected",
+        evidence: null,
+        review_note: "foto lama",
+        reviewed_at: "2026-10-08T03:00:00.000Z",
+        photo_key: null,
+      },
+    )
     for (const id of [approvedId, rejectedId]) {
       assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${id}`))).status, 404)
       assert.strictEqual((yield* adminPhotoOf(origin, id)).status, 404)
     }
-    const listed = yield* bodyOf(yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0")))
+    const listed = yield* bodyOf(
+      yield* origin.call(new Request("https://monitor.naufaldi.com/api/laporan?outlet=pasar&window=0")),
+    )
     const published = (listed.rows as Array<Record<string, unknown>>).find((row) => row.id === approvedId)
     assert.strictEqual(published?.evidence, "receipt")
     assert.strictEqual(published?.hasPhoto, false)
@@ -909,7 +1089,10 @@ it.effect("a decision that reaches the pending cutoff during a slow read does no
     const runtime = yield* Effect.runtime<never>()
     let readDelayMs = 0
     const origin = harness(true, false, () =>
-      readDelayMs === 0 ? Promise.resolve() : Runtime.runPromise(runtime)(TestClock.adjust(Duration.millis(readDelayMs))))
+      readDelayMs === 0
+        ? Promise.resolve()
+        : Runtime.runPromise(runtime)(TestClock.adjust(Duration.millis(readDelayMs))),
+    )
     const freshId = "a8a8a8a8-a8a8-4a8a-8a8a-a8a8a8a8a8a8"
     const slowId = "a9a9a9a9-a9a9-4a9a-8a9a-a9a9a9a9a9a9"
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
@@ -920,7 +1103,10 @@ it.effect("a decision that reaches the pending cutoff during a slow read does no
 
     yield* TestClock.setTime(DateTime.unsafeMake("2026-11-07T02:59:58.000Z"))
     assert.strictEqual((yield* decideAs(origin, { id: freshId, action: "approve", evidence: "board" })).status, 200)
-    assert.strictEqual(origin.cell("SELECT photo_key FROM laporan_warga WHERE id = ?", freshId).photo_key, `decided/${freshId}.jpg`)
+    assert.strictEqual(
+      origin.cell("SELECT photo_key FROM laporan_warga WHERE id = ?", freshId).photo_key,
+      `decided/${freshId}.jpg`,
+    )
     const shown = yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${freshId}`))
     assert.strictEqual(shown.status, 200)
     assert.deepStrictEqual([...(yield* Effect.promise(() => shown.bytes()))], [6])
@@ -931,9 +1117,14 @@ it.effect("a decision that reaches the pending cutoff during a slow read does no
     assert.strictEqual((yield* decideAs(origin, { id: slowId, action: "approve", evidence: "board" })).status, 200)
     readDelayMs = 0
     assert.strictEqual(origin.photos.puts.length, puts)
-    assert.deepStrictEqual({ ...origin.cell("SELECT status, evidence, photo_key FROM laporan_warga WHERE id = ?", slowId) }, {
-      status: "reviewed", evidence: "board", photo_key: null,
-    })
+    assert.deepStrictEqual(
+      { ...origin.cell("SELECT status, evidence, photo_key FROM laporan_warga WHERE id = ?", slowId) },
+      {
+        status: "reviewed",
+        evidence: "board",
+        photo_key: null,
+      },
+    )
     assert.strictEqual((yield* origin.call(new Request(`https://monitor.naufaldi.com/foto/${slowId}`))).status, 404)
   }),
 )
@@ -961,15 +1152,25 @@ it.effect("replaying a report after its pending cutoff mints no new upload", () 
       assert.deepStrictEqual(yield* bodyOf(late), { id, status: "pending", uploadUrl: null, receiptToken: null })
     }
     assert.strictEqual(origin.count("laporan_warga"), 1)
-    assert.deepStrictEqual({ ...origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id) }, {
-      status: "pending", photo_key: `pending/${id}.jpg`, submitted_at: "2026-10-08T03:00:00.000Z",
-    })
+    assert.deepStrictEqual(
+      { ...origin.cell("SELECT status, photo_key, submitted_at FROM laporan_warga WHERE id = ?", id) },
+      {
+        status: "pending",
+        photo_key: `pending/${id}.jpg`,
+        submitted_at: "2026-10-08T03:00:00.000Z",
+      },
+    )
   }),
 )
 
 it.effect("the real signer never grants more than the time it is given, capped at 600 seconds", () =>
   Effect.gen(function* () {
-    const config = { accountId: "acct", accessKeyId: "AKIDEXAMPLE", secretAccessKey: "synthetic-secret", bucket: "monitor-pangan-laporan" }
+    const config = {
+      accountId: "acct",
+      accessKeyId: "AKIDEXAMPLE",
+      secretAccessKey: "synthetic-secret",
+      bucket: "monitor-pangan-laporan",
+    }
     const nowMs = DateTime.unsafeMake("2026-11-07T02:59:59.000Z").epochMillis
     const short = new URL(yield* presignPendingPut(config, "b5b5b5b5-b5b5-4b5b-8b5b-b5b5b5b5b5b5", nowMs, 1))
     assert.strictEqual(short.searchParams.get("X-Amz-Expires"), "1")
