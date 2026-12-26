@@ -122,7 +122,7 @@ it.effect("live nationalAvg averages only real PIHPS cells", () =>
 )
 
 it.effect("live survey dates exclude sample fallback days", () =>
-  Effect.gen(function* () {
+  Effect.sync(() => {
     assert.ok(!liveSurveyDates().includes(SAMPLE_DATE))
     assert.ok(liveSurveyDates().includes(LIVE_DATE))
   }),

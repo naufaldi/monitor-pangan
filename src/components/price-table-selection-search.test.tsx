@@ -33,11 +33,12 @@ vi.mock("react", (original) =>
   })),
 )
 
+// biome-ignore lint/suspicious/noExplicitAny: test helper reads arbitrary props from rendered React elements.
 type Element = ReactElement<Record<string, any>>
 function find(node: ReactNode, type: unknown): Element {
   const visit = (value: ReactNode): Element | undefined => {
     if (Array.isArray(value)) return value.map(visit).find(Boolean)
-    if (!isValidElement<Record<string, any>>(value)) return undefined
+    if (!isValidElement<Element["props"]>(value)) return undefined
     if (value.type === type) return value
     for (const child of Object.values(value.props)) {
       const found = isValidElement(child) || Array.isArray(child) ? visit(child as ReactNode) : undefined

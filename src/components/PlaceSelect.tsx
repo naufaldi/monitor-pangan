@@ -43,7 +43,7 @@ export function PlaceSelect({ value, onChange, error, id }: PlaceSelectProps) {
     return PLACES.filter((place) => place.name.toLowerCase().includes(q) || place.code.includes(q)).slice(0, 30)
   }, [query])
 
-  const useCurrentLocation = () => {
+  const locateCurrentPlace = () => {
     if (locating) return
     if (typeof navigator === "undefined" || navigator.geolocation == null) {
       setLocationNote("Lokasi tidak tersedia di peramban ini.")
@@ -134,7 +134,7 @@ export function PlaceSelect({ value, onChange, error, id }: PlaceSelectProps) {
           </p>
         ) : null}
       </div>
-      <Button type="button" variant="rect" disabled={locating} onClick={useCurrentLocation} className="self-start">
+      <Button type="button" variant="rect" disabled={locating} onClick={locateCurrentPlace} className="self-start">
         {locating ? "Mencari lokasi…" : "Gunakan lokasi saat ini"}
       </Button>
       {locationNote != null ? <StatusMessage tone="empty" title={locationNote} bare className="px-0 py-0" /> : null}

@@ -35,7 +35,7 @@ import { receiptLink } from "#/data/receipt.ts"
 import { browserTurnstileLoader, mountTurnstile, type TurnstileState, type TurnstileWidget } from "#/lib/turnstile.ts"
 
 /** The check was not Ready when the report was about to be sent. */
-class CheckNotReady extends Data.TaggedError("CheckNotReady")<{}> {}
+class CheckNotReady extends Data.TaggedError("CheckNotReady") {}
 
 const DraftSchema = SubmitBodySchema.omit("turnstileToken")
 /** The exact payload sent for one UUID. A retry resends this, never the current editable fields. */

@@ -1,7 +1,7 @@
 import { Data, Effect, Schema } from "effect"
 import { PihpsHealthSchema } from "./health-schema.ts"
 
-export class HealthFetchError extends Data.TaggedError("HealthFetchError")<{}> {}
+export class HealthFetchError extends Data.TaggedError("HealthFetchError") {}
 
 /** Only official-price routes start optional pipeline reads. */
 export function isOfficialPricePath(pathname: string): boolean {

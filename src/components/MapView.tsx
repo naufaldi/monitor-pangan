@@ -73,7 +73,7 @@ export function MapView({ snapshotKey, prices, average, selectedCode, onSelect, 
           key={snapshotKey}
           data={provinceFeatures() as never}
           style={(feature) => {
-            const code = feature?.properties["code"] as string | undefined
+            const code = feature?.properties.code as string | undefined
             const price = code != null ? byCode.get(code) : undefined
             const selected = code === selectedCode
             const fill = provinceFill(price, average)
@@ -85,8 +85,8 @@ export function MapView({ snapshotKey, prices, average, selectedCode, onSelect, 
             }
           }}
           onEachFeature={(feature, layer: Layer) => {
-            const code = feature?.properties["code"] as string | undefined
-            const name = feature?.properties["name"] as string | undefined
+            const code = feature?.properties.code as string | undefined
+            const name = feature?.properties.name as string | undefined
             if (code == null) return
             const path = layer as Path
             layer.on("click", () => onSelect(code))

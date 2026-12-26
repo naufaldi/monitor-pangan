@@ -224,7 +224,7 @@ it.effect("a lost-response photo replay keeps the normalized alias and offers up
     // The replay returns a fresh upload URL for the SAME pending object, so the original photo can finish.
     const replay = yield* postReport(retryBody(attempt, "ok"), origin.fetcher)
     assert.strictEqual(replay.receiptToken, null)
-    assert.ok(replay.uploadUrl != null && replay.uploadUrl.includes(`pending/${id}.jpg`))
+    assert.ok(replay.uploadUrl?.includes(`pending/${id}.jpg`))
     assert.strictEqual(origin.count(), 1)
     // The wire replay stays generic: no persisted status, alias, evidence, note, or receipt secret.
     const raw = yield* origin.call(

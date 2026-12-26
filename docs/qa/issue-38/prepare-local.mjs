@@ -1,7 +1,7 @@
 // Controlled local fixture only. Never fetches PIHPS, accesses remote D1 or overwrites a database.
 import { Clock, Effect, Layer } from "effect"
 import { DatabaseSync } from "node:sqlite"
-import { cp, mkdir, open, readFile, writeFile } from "node:fs/promises"
+import { cp, mkdir, open, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { d1PriceStoreLayer } from "../../../src/worker/d1-store.ts"
 import { PihpsSource } from "../../../src/worker/ingest.ts"

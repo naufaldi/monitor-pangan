@@ -6,7 +6,7 @@ const SALT_BYTES = 16
 const HASH_BYTES = 32
 const PREFIX = "pbkdf2-sha256"
 
-export class PasswordDeriveError extends Data.TaggedError("PasswordDeriveError")<{}> {}
+export class PasswordDeriveError extends Data.TaggedError("PasswordDeriveError") {}
 
 export type PasswordHash = {
   readonly salt: Uint8Array<ArrayBuffer>

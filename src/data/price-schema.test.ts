@@ -101,7 +101,7 @@ it.effect("rejects a trend series with an unknown direction", () =>
 )
 
 it.effect("exposes typed domain errors", () =>
-  Effect.gen(function* () {
+  Effect.sync(() => {
     const commodity = new UnknownCommodityError({ commodityId: "nope" })
     const date = new UnknownDateError({ date: "1900-01-01" })
     assert.strictEqual(commodity._tag, "UnknownCommodityError")

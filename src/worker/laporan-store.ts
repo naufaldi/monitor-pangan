@@ -26,11 +26,11 @@ export class SubmitRejected extends Data.TaggedError("SubmitRejected")<{
   readonly message: string
 }> {}
 
-export class CursorRejected extends Data.TaggedError("CursorRejected")<{}> {}
+export class CursorRejected extends Data.TaggedError("CursorRejected") {}
 
-export class DecisionConflict extends Data.TaggedError("DecisionConflict")<{}> {}
+export class DecisionConflict extends Data.TaggedError("DecisionConflict") {}
 
-export class ReportMissing extends Data.TaggedError("ReportMissing")<{}> {}
+export class ReportMissing extends Data.TaggedError("ReportMissing") {}
 
 export type SubmitResult = {
   id: string

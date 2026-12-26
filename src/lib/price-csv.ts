@@ -8,6 +8,7 @@ type CsvCell = string | number | null | undefined
 export function csvCell(value: CsvCell): string {
   if (value == null || (typeof value === "number" && !Number.isFinite(value))) return ""
   if (typeof value === "number") return String(value)
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: spreadsheet formula-injection guard must match leading control characters.
   const safe = /^(?:[\s\u0000-\u001f]*[=+@-]|[\t\r\n])/.test(value) ? `'${value}` : value
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }

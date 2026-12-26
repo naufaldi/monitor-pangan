@@ -1,7 +1,7 @@
 import { Cause, Context, DateTime, Duration, Effect, Exit, Layer, Option } from "effect"
 import { SP2KP_COMMODITIES, SP2KP_METHOD_FROM, type Sp2kpCommodity } from "../data/sp2kp-catalog.ts"
 import {
-  Sp2kpError,
+  type Sp2kpError,
   observationsFromEnvelope,
   requestHistory,
   validateRange,
@@ -20,6 +20,7 @@ const JAKARTA = DateTime.zoneUnsafeMakeNamed("Asia/Jakarta")
 export const sp2kpRefreshRange = (today: string): { readonly from: string; readonly to: string } | null => {
   if (today < SP2KP_METHOD_FROM) return null
   const earliest = addIsoDays(today, -(SP2KP_REFRESH_DAYS - 1))
+  // biome-ignore lint/complexity/useMathMinMax: ISO date strings compare lexically; Math.max would coerce them to NaN.
   return { from: earliest < SP2KP_METHOD_FROM ? SP2KP_METHOD_FROM : earliest, to: today }
 }
 

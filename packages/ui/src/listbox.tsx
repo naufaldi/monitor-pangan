@@ -49,6 +49,7 @@ export function ListboxDisclosure({ open, children }: { open: boolean; children:
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
     const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'))
     if (options.length === 0) return
+    // biome-ignore lint/complexity/useIndexOf: event.target is an EventTarget, which indexOf on button elements does not accept.
     const index = options.findIndex((option) => option === event.target)
     const next = event.key === "ArrowDown" ? (index + 1) % options.length : index <= 0 ? options.length - 1 : index - 1
     event.preventDefault()

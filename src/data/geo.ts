@@ -12,8 +12,8 @@ export type ProvinceFeature = {
 }
 
 function provinceOf(feature: { properties: Record<string, unknown> }): Province | null {
-  const code = feature.properties["REGION_CODE"]
-  const name = feature.properties["name"]
+  const code = feature.properties.REGION_CODE
+  const name = feature.properties.name
   if (typeof code !== "string" || typeof name !== "string") return null
   return { code, name }
 }

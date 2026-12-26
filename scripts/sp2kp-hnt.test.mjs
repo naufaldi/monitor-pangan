@@ -748,7 +748,7 @@ it.effect(
 
 it.effect("the planner refuses a baseline named as a SQLite URI, which the file system check cannot compare", () =>
   Effect.gen(function* () {
-    const { directory, baseline, raw, plan, refusal } = yield* pathFixture
+    const { directory, baseline, raw, refusal } = yield* pathFixture
     const problems = [
       ...(yield* refusal("output over the baseline named as an absolute URI", [
         "plan",

@@ -26,11 +26,12 @@ it.effect("wage provenance states the incomplete decree checks and limits the cr
 
 const JAKARTA_28_SEP = 1790579700000
 
+function Header() {
+  return useDataBadge("2026-09-16")
+}
+
 it.effect("the prerendered header does not announce the baked date before live prices load", () =>
   Effect.sync(() => {
-    function Header() {
-      return useDataBadge("2026-09-16")
-    }
     assert.strictEqual(renderToStaticMarkup(createElement(Header)), "Memuat data…")
   }),
 )

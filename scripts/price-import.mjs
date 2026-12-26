@@ -59,7 +59,10 @@ const rowDecoder = (fields, schema) => {
       (value) => {
         if (value !== null && typeof value === "object") return is(value)
         let ok = memo.get(value)
-        if (ok === undefined) memo.set(value, (ok = is(value)))
+        if (ok === undefined) {
+          ok = is(value)
+          memo.set(value, ok)
+        }
         return ok
       },
     ]

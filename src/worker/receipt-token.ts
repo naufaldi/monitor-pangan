@@ -1,6 +1,6 @@
 import { Data, Effect } from "effect"
 
-export class ReceiptCryptoError extends Data.TaggedError("ReceiptCryptoError")<{}> {}
+export class ReceiptCryptoError extends Data.TaggedError("ReceiptCryptoError") {}
 
 /** 256 random bits; the raw capability is returned once and never persisted. */
 export const newReceiptToken = Effect.try({

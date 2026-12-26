@@ -122,7 +122,7 @@ const browserCandidates = () => {
       "/Applications/Chromium.app/Contents/MacOS/Chromium",
     )
   } else if (process.platform === "win32") {
-    for (const root of [process.env["PROGRAMFILES"], process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]) {
+    for (const root of [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]) {
       if (root) list.push(path.join(root, "Google", "Chrome", "Application", "chrome.exe"))
     }
   } else {
