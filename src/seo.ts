@@ -17,8 +17,7 @@ export const SITE_DESCRIPTION = "Harga pangan strategis Indonesia per provinsi."
 const SEARCH_CONSOLE_TOKEN = ""
 
 function searchConsoleVerification(): string {
-  const fromEnv =
-    typeof process !== "undefined" ? process.env.GOOGLE_SITE_VERIFICATION : undefined
+  const fromEnv = typeof process !== "undefined" ? process.env.GOOGLE_SITE_VERIFICATION : undefined
   return (fromEnv || SEARCH_CONSOLE_TOKEN).trim()
 }
 
@@ -39,7 +38,8 @@ export const ROUTE_SEO: Record<SeoRouteId, RouteSeo> = {
     id: "keranjang",
     path: "/keranjang",
     title: "Estimasi Keranjang Pangan — Monitor Pangan",
-    description: "Hitung estimasi belanja dari jumlah pilihan Anda dan rata-rata provinsi PIHPS. Bandingkan dua tanggal survei dengan jumlah yang sama.",
+    description:
+      "Hitung estimasi belanja dari jumlah pilihan Anda dan rata-rata provinsi PIHPS. Bandingkan dua tanggal survei dengan jumlah yang sama.",
     keywords: "keranjang pangan, estimasi belanja, harga pangan, PIHPS, provinsi",
   },
   home: {
@@ -48,8 +48,7 @@ export const ROUTE_SEO: Record<SeoRouteId, RouteSeo> = {
     title: "Peta Harga Pangan per Provinsi — Monitor Pangan",
     description:
       "Peta harga eceran pangan strategis di 38 provinsi. Bandingkan dengan rata-rata nasional. Sumber angka: PIHPS.",
-    keywords:
-      "harga pangan, peta harga, harga beras, harga cabai, provinsi, rata-rata nasional, PIHPS, eceran",
+    keywords: "harga pangan, peta harga, harga beras, harga cabai, provinsi, rata-rata nasional, PIHPS, eceran",
   },
   tren: {
     id: "tren",
@@ -57,14 +56,14 @@ export const ROUTE_SEO: Record<SeoRouteId, RouteSeo> = {
     title: "Tren Harga Pangan — Monitor Pangan",
     description:
       "Grafik pergerakan harga pangan strategis Indonesia. Lihat komoditas yang naik atau turun pada survei PIHPS.",
-    keywords:
-      "tren harga pangan, grafik harga, kenaikan harga, penurunan harga, komoditas strategis, PIHPS",
+    keywords: "tren harga pangan, grafik harga, kenaikan harga, penurunan harga, komoditas strategis, PIHPS",
   },
   provinsi: {
     id: "provinsi",
     path: "/provinsi",
     title: "Harga Pangan Provinsi — Monitor Pangan",
-    description: "Sepuluh komoditas pangan per provinsi pada tanggal survei yang sama. Bandingkan rata-rata provinsi dengan nasional dan perubahan harga PIHPS.",
+    description:
+      "Sepuluh komoditas pangan per provinsi pada tanggal survei yang sama. Bandingkan rata-rata provinsi dengan nasional dan perubahan harga PIHPS.",
     keywords: "harga pangan provinsi, harga beras, komoditas, PIHPS, rata-rata survei, harga nasional",
   },
   "daya-beli": {
@@ -73,15 +72,13 @@ export const ROUTE_SEO: Record<SeoRouteId, RouteSeo> = {
     title: "Daya Beli Pangan per Provinsi — Monitor Pangan",
     description:
       "UMP pekerja formal dibanding harga eceran PIHPS per provinsi. Menunjukkan berapa banyak komoditas yang terbeli.",
-    keywords:
-      "daya beli, UMP, upah minimum provinsi, harga pangan, pekerja formal, keterjangkauan",
+    keywords: "daya beli, UMP, upah minimum provinsi, harga pangan, pekerja formal, keterjangkauan",
   },
   laporan: {
     id: "laporan",
     path: "/laporan",
     title: "Laporan Harga Warga — Monitor Pangan",
-    description:
-      "Harga yang warga laporkan di pasar dan ritel, ditinjau sebelum tampil. Bukan data PIHPS.",
+    description: "Harga yang warga laporkan di pasar dan ritel, ditinjau sebelum tampil. Bukan data PIHPS.",
     keywords: "laporan warga, harga pasar, harga ritel, tinjauan, bukan PIHPS",
   },
   lapor: {
@@ -167,18 +164,11 @@ export function seoLinks(id: SeoRouteId): Array<{ rel: "canonical"; href: string
   return [{ rel: "canonical", href: absoluteUrl(ROUTE_SEO[id].path) }]
 }
 
-export function seoScripts(
-  id: SeoRouteId,
-): Array<{ type: "application/ld+json"; children: string }> {
+export function seoScripts(id: SeoRouteId): Array<{ type: "application/ld+json"; children: string }> {
   return [{ type: "application/ld+json", children: jsonLd(id) }]
 }
 
-function replaceMeta(
-  head: string,
-  attr: "name" | "property",
-  key: string,
-  content: string,
-): string {
+function replaceMeta(head: string, attr: "name" | "property", key: string, content: string): string {
   const pattern = new RegExp(`<meta\\b[^>]*${attr}="${key}"[^>]*>`)
   if (!pattern.test(head)) throw new Error(`stamp: missing meta ${attr}=${key}`)
   return head.replace(pattern, `<meta ${attr}="${key}" content="${content}">`)
@@ -202,16 +192,10 @@ export function stampRouteHtml(html: string, id: Exclude<SeoRouteId, "home">): s
   head = replaceMeta(head, "name", "keywords", route.keywords)
   const canonical = /<link\b[^>]*rel="canonical"[^>]*>/
   if (!canonical.test(head)) throw new Error("stamp: missing canonical")
-  head = head.replace(
-    canonical,
-    `<link rel="canonical" href="${absoluteUrl(route.path)}">`,
-  )
+  head = head.replace(canonical, `<link rel="canonical" href="${absoluteUrl(route.path)}">`)
   const ogUrl = /<meta\b[^>]*property="og:url"[^>]*>/
   if (!ogUrl.test(head)) throw new Error("stamp: missing og:url")
-  head = head.replace(
-    ogUrl,
-    `<meta property="og:url" content="${absoluteUrl(route.path)}">`,
-  )
+  head = head.replace(ogUrl, `<meta property="og:url" content="${absoluteUrl(route.path)}">`)
   if (head.includes(home.title)) throw new Error("stamp: home title still in head")
   return html.replace(/<head>[\s\S]*?<\/head>/, `<head>${head}</head>`)
 }
@@ -220,9 +204,10 @@ export function stampRouteHtml(html: string, id: Exclude<SeoRouteId, "home">): s
 export function seoHeadTags(html: string): string[] {
   const head = /<head>([\s\S]*?)<\/head>/.exec(html)?.[1]
   if (head == null) throw new Error("stamp: missing <head>")
-  const tags = head.match(
-    /<title>[^<]*<\/title>|<meta\b[^>]*\b(?:name|property)="[^"]*"[^>]*>|<link\b[^>]*rel="canonical"[^>]*>|<script type="application\/ld\+json">[^<]*<\/script>/g,
-  ) ?? []
+  const tags =
+    head.match(
+      /<title>[^<]*<\/title>|<meta\b[^>]*\b(?:name|property)="[^"]*"[^>]*>|<link\b[^>]*rel="canonical"[^>]*>|<script type="application\/ld\+json">[^<]*<\/script>/g,
+    ) ?? []
   return tags.map((tag) => tag.replace(/\s*\/>$/, ">")).sort()
 }
 
@@ -234,8 +219,7 @@ export function routeShellHtml(html: string, id: Exclude<SeoRouteId, "home">): s
   const headMatch = /<head>([\s\S]*?)<\/head>/.exec(html)
   if (headMatch?.[1] == null) throw new Error("stamp: missing <head>")
   const head = headMatch[1]
-    .replace(/<link\b[^>]*rel="canonical"[^>]*>/g, (tag) =>
-      tag.includes(`href="${absoluteUrl("/")}"`) ? "" : tag)
+    .replace(/<link\b[^>]*rel="canonical"[^>]*>/g, (tag) => (tag.includes(`href="${absoluteUrl("/")}"`) ? "" : tag))
     .replace(`<script type="application/ld+json">${jsonLd("home")}</script>`, "")
   if (head.match(/rel="canonical"/g)?.length !== 1) throw new Error(`stamp: ${id} needs one canonical`)
   if (head.match(/application\/ld\+json/g)?.length !== 1) throw new Error(`stamp: ${id} needs one JSON-LD`)

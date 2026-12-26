@@ -4,7 +4,11 @@ import type { DecideBody } from "#/data/laporan.ts"
 
 export type DecisionScope = "pending" | "reviewed"
 export type DecisionFailureKind = "conflict" | "missing" | "unavailable" | "unknown"
-export type DecisionFeedback = { readonly id: string; readonly scope: DecisionScope; readonly kind: DecisionFailureKind }
+export type DecisionFeedback = {
+  readonly id: string
+  readonly scope: DecisionScope
+  readonly kind: DecisionFailureKind
+}
 export type DecisionSnapshot = {
   readonly inflight: Readonly<Record<string, DecideBody["action"]>>
   readonly feedback: DecisionFeedback | null

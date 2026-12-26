@@ -1,13 +1,31 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Link } from "@tanstack/react-router"
 import { Data, Effect, Schema } from "effect"
-import { Button, Card, FieldInput, FieldSelect, FileInput, SectionHeader, StatusMessage, buttonClass, cardClass, eyebrowClass } from "@monitor-pangan/ui"
+import {
+  Button,
+  Card,
+  FieldInput,
+  FieldSelect,
+  FileInput,
+  SectionHeader,
+  StatusMessage,
+  buttonClass,
+  cardClass,
+  eyebrowClass,
+} from "@monitor-pangan/ui"
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
 import { PlaceSelect } from "#/components/PlaceSelect.tsx"
 import { ReportRecoveryCard } from "#/components/ReportRecoveryCard.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { fetchTurnstileSiteKey, postReport, putPhoto, LaporanClientError } from "#/data/laporan-client.ts"
-import { SAVED_COPY, SubmitBodySchema, reportFieldErrors, type Outlet, type ReportField, type ReportFieldErrors } from "#/data/laporan.ts"
+import {
+  SAVED_COPY,
+  SubmitBodySchema,
+  reportFieldErrors,
+  type Outlet,
+  type ReportField,
+  type ReportFieldErrors,
+} from "#/data/laporan.ts"
 import { isDefiniteReject, retryBody, type ReportAttempt } from "#/data/laporan-retry.ts"
 import { placeByCode } from "#/data/places.ts"
 import { formatPrice, formatRupiahAmount, parseRupiahInput } from "#/lib/format.ts"
@@ -38,13 +56,28 @@ function checkNotice(state: TurnstileState): CheckNotice | null {
     case "Interactive":
       return { tone: "empty", title: "Centang kotak pemeriksaan di atas untuk mengirim laporan.", retry: false }
     case "Unconfigured":
-      return { tone: "empty", title: "Pengiriman laporan belum dibuka.", detail: "Pemeriksaan kiriman belum diaktifkan.", retry: false }
+      return {
+        tone: "empty",
+        title: "Pengiriman laporan belum dibuka.",
+        detail: "Pemeriksaan kiriman belum diaktifkan.",
+        retry: false,
+      }
     case "Expired":
-      return { tone: "error", title: "Pemeriksaan kiriman kedaluwarsa.", detail: `Ulangi pemeriksaan sebelum mengirim. ${KEEPS_INPUT}`, retry: true }
+      return {
+        tone: "error",
+        title: "Pemeriksaan kiriman kedaluwarsa.",
+        detail: `Ulangi pemeriksaan sebelum mengirim. ${KEEPS_INPUT}`,
+        retry: true,
+      }
     case "Failed":
       switch (state.cause) {
         case "config":
-          return { tone: "error", title: "Pemeriksaan kiriman gagal dimuat.", detail: `Server tidak terjangkau. Coba lagi. ${KEEPS_INPUT}`, retry: true }
+          return {
+            tone: "error",
+            title: "Pemeriksaan kiriman gagal dimuat.",
+            detail: `Server tidak terjangkau. Coba lagi. ${KEEPS_INPUT}`,
+            retry: true,
+          }
         case "script":
           return {
             tone: "error",
@@ -81,7 +114,8 @@ export function LaporForm() {
   useEffect(() => {
     const pending = priceCaret.current
     priceCaret.current = null
-    if (pending != null && document.activeElement === pending.input) pending.input.setSelectionRange(pending.at, pending.at)
+    if (pending != null && document.activeElement === pending.input)
+      pending.input.setSelectionRange(pending.at, pending.at)
   }, [priceText])
   const price = parseRupiahInput(priceText)
   const malformedPrice = price == null && priceText.trim() !== ""
@@ -224,7 +258,10 @@ export function LaporForm() {
         const draft = yield* Schema.decodeUnknown(DraftSchema)(raw).pipe(
           Effect.mapError(() => new LaporanClientError({ status: 400 })),
         )
-        const jpeg = file == null ? null : yield* downscaleToJpeg(file).pipe(Effect.mapError(() => new LaporanClientError({ status: 400 })))
+        const jpeg =
+          file == null
+            ? null
+            : yield* downscaleToJpeg(file).pipe(Effect.mapError(() => new LaporanClientError({ status: 400 })))
         yield* sendAttempt({ draft, file, jpeg }, false)
       }).pipe(
         // Only the local decode/downscale can fail here; sendAttempt settles its own failures.
@@ -262,7 +299,8 @@ export function LaporForm() {
     setWidgetKey((key) => key + 1)
   }
 
-  const clearFieldError = (field: ReportField) => setFieldErrors((current) => (current[field] == null ? current : { ...current, [field]: undefined }))
+  const clearFieldError = (field: ReportField) =>
+    setFieldErrors((current) => (current[field] == null ? current : { ...current, [field]: undefined }))
 
   // Keeps commodity, outlet, place and alias: a second report is usually from the same market.
   const reportAnother = () => {
@@ -289,14 +327,30 @@ export function LaporForm() {
         {receiptUrl != null ? (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-hairline bg-canvas p-3">
             <p className={eyebrowClass}>Tautan status privat</p>
-            <a className={buttonClass("rect")} href={receiptUrl} referrerPolicy="no-referrer">Lihat status laporan</a>
-            <p className="text-sm text-slate">Simpan tautan status ini. Siapa pun yang memilikinya dapat melihat status laporan. Tautan tidak membuka foto, alias, atau catatan moderator.</p>
+            <a className={buttonClass("rect")} href={receiptUrl} referrerPolicy="no-referrer">
+              Lihat status laporan
+            </a>
+            <p className="text-sm text-slate">
+              Simpan tautan status ini. Siapa pun yang memilikinya dapat melihat status laporan. Tautan tidak membuka
+              foto, alias, atau catatan moderator.
+            </p>
           </div>
-        ) : <p className="text-sm text-slate">Tautan privat hanya diberikan saat laporan pertama kali tersimpan. Tautan tidak dapat diterbitkan ulang dari nomor laporan.</p>}
-        {photoFailed ? <p className="text-sm text-slate">Foto tidak terunggah. Laporan tetap menunggu tinjauan.</p> : null}
+        ) : (
+          <p className="text-sm text-slate">
+            Tautan privat hanya diberikan saat laporan pertama kali tersimpan. Tautan tidak dapat diterbitkan ulang dari
+            nomor laporan.
+          </p>
+        )}
+        {photoFailed ? (
+          <p className="text-sm text-slate">Foto tidak terunggah. Laporan tetap menunggu tinjauan.</p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button variant="rect" onClick={reportAnother}>Lapor harga lain</Button>
-          <Link to="/laporan" className={buttonClass("rect", false, "inline-flex items-center")}>Lihat Laporan Warga</Link>
+          <Button variant="rect" onClick={reportAnother}>
+            Lapor harga lain
+          </Button>
+          <Link to="/laporan" className={buttonClass("rect", false, "inline-flex items-center")}>
+            Lihat Laporan Warga
+          </Link>
         </div>
       </Card>
     )
@@ -322,7 +376,13 @@ export function LaporForm() {
           <StatusMessage
             tone={notice.tone}
             title={notice.title}
-            action={notice.retry ? <Button onClick={retryCheck} disabled={pending}>Coba lagi</Button> : null}
+            action={
+              notice.retry ? (
+                <Button onClick={retryCheck} disabled={pending}>
+                  Coba lagi
+                </Button>
+              ) : null
+            }
           >
             {notice.detail}
           </StatusMessage>
@@ -366,10 +426,21 @@ export function LaporForm() {
             clearFieldError("price")
           }}
           onKeyDown={(event) => {
-            if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+            if (
+              (event.key !== "Backspace" && event.key !== "Delete") ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey
+            )
+              return
             const input = event.currentTarget
             if (input.selectionStart == null || input.selectionStart !== input.selectionEnd) return
-            const edit = deleteDigitAcrossSeparator(input.value, input.selectionStart, event.key === "Backspace" ? "backward" : "forward")
+            const edit = deleteDigitAcrossSeparator(
+              input.value,
+              input.selectionStart,
+              event.key === "Backspace" ? "backward" : "forward",
+            )
             if (edit == null) return
             event.preventDefault()
             if (typeof input.setSelectionRange === "function") priceCaret.current = { input, at: edit.caret }
@@ -409,16 +480,25 @@ export function LaporForm() {
           <StatusMessage
             tone={notice.tone}
             title={notice.title}
-            action={notice.retry ? <Button onClick={retryCheck} disabled={pending}>Coba lagi</Button> : null}
+            action={
+              notice.retry ? (
+                <Button onClick={retryCheck} disabled={pending}>
+                  Coba lagi
+                </Button>
+              ) : null
+            }
           >
             {notice.detail}
           </StatusMessage>
         ) : null}
-        {error != null ? (
-          <StatusMessage tone="error" title={error} />
-        ) : null}
+        {error != null ? <StatusMessage tone="error" title={error} /> : null}
         {/* Stays pressable while the check runs, so field mistakes surface before the visitor waits on it. */}
-        <Button type="submit" variant="primary" disabled={pending || check._tag === "Unconfigured"} aria-busy={pending || undefined}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={pending || check._tag === "Unconfigured"}
+          aria-busy={pending || undefined}
+        >
           {pending ? "Mengirim laporan…" : "Kirim laporan"}
         </Button>
       </div>
@@ -447,11 +527,12 @@ function submitError(failure: LaporanClientError | CheckNotReady, withPhoto: boo
   if (failure._tag === "CheckNotReady") return "Selesaikan pemeriksaan kiriman di atas, lalu kirim lagi."
   // A rejected retry says nothing about whether the earlier uncertain attempt was saved.
   if (isRetry) {
-    const reason = failure.status === 503 && withPhoto
-      ? "Unggahan foto belum tersedia. Coba kirim ulang nanti, atau mulai laporan baru."
-      : failure.status === 400
-        ? "Pengiriman ulang ditolak. Ulangi pemeriksaan kiriman, lalu kirim ulang."
-        : "Belum dapat memastikan hasil pengiriman ulang. Coba lagi."
+    const reason =
+      failure.status === 503 && withPhoto
+        ? "Unggahan foto belum tersedia. Coba kirim ulang nanti, atau mulai laporan baru."
+        : failure.status === 400
+          ? "Pengiriman ulang ditolak. Ulangi pemeriksaan kiriman, lalu kirim ulang."
+          : "Belum dapat memastikan hasil pengiriman ulang. Coba lagi."
     return `Laporan awal mungkin sudah tersimpan. ${reason}`
   }
   // The Worker answers 503 only when a photo is attached and photo upload is not configured.

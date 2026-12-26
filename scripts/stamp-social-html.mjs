@@ -59,7 +59,7 @@ for (const file of required) {
 for (const file of [
   indexPath,
   ...pages.map(([, dest]) => dest),
-  ...["admin", "belanja-100rb", "laporan-status"].map(id => `dist/client/${id}/index.html`),
+  ...["admin", "belanja-100rb", "laporan-status"].map((id) => `dist/client/${id}/index.html`),
 ]) {
   const main = readFileSync(file, "utf8").match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
   if (!main?.includes('role="status"') || !/Memuat|Memeriksa/.test(main)) {

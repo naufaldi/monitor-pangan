@@ -59,11 +59,9 @@ export interface LaporanProvider {
 export const DITINJAU_COPY =
   "Ditinjau berarti seorang moderator menilai laporan ini masuk akal. Bukan verifikasi resmi dan bukan data PIHPS."
 
-export const EMPTY_WINDOW_COPY =
-  "Belum ada laporan warga yang ditinjau dalam 30 hari terakhir."
+export const EMPTY_WINDOW_COPY = "Belum ada laporan warga yang ditinjau dalam 30 hari terakhir."
 
-export const WINDOW_CAPACITY_COPY =
-  "Laporan 30 hari terakhir terlalu banyak untuk dimuat lengkap."
+export const WINDOW_CAPACITY_COPY = "Laporan 30 hari terakhir terlalu banyak untuk dimuat lengkap."
 
 export const WINDOW_CAPACITY_HINT =
   "Peta dan ringkasan provinsi disembunyikan karena datanya belum lengkap. Coba pilih satu komoditas atau komoditas lain dengan lebih sedikit laporan."
@@ -74,8 +72,7 @@ export const PIN_COMMODITY_EMPTY = "Tidak ada laporan untuk komoditas ini di sin
 
 export const PHOTO_UNAVAILABLE_COPY = "Foto tidak tersedia."
 
-export const MEDIAN_CAPTION =
-  "Median dari median tiap kota. Bukan rata-rata provinsi PIHPS."
+export const MEDIAN_CAPTION = "Median dari median tiap kota. Bukan rata-rata provinsi PIHPS."
 
 export const CITY_MEDIAN_CAPTION = "Median laporan di kota ini. Bukan data PIHPS."
 
@@ -196,7 +193,11 @@ export type ReportField = "price" | "place" | "alias"
 export type ReportFieldErrors = Partial<Record<ReportField, string>>
 
 /** Field messages the visitor can fix before a check token is spent. Same bounds as SubmitBodySchema. */
-export function reportFieldErrors(input: { price: number | null; placeCode: string; alias: string }): ReportFieldErrors {
+export function reportFieldErrors(input: {
+  price: number | null
+  placeCode: string
+  alias: string
+}): ReportFieldErrors {
   const errors: ReportFieldErrors = {}
   if (input.price == null) errors.price = "Isi harga yang Anda lihat."
   else if (!Number.isInteger(input.price) || input.price < REPORT_PRICE_MIN || input.price > REPORT_PRICE_MAX) {

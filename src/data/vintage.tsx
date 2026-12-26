@@ -31,33 +31,53 @@ const VintageContext = createContext<VintageValue>({
 export function VintageProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [rev, setRev] = useState(0)
   const [today, setToday] = useState<string | null>(null)
-  const [freshness, setFreshness] = useState<FreshnessState>({ status: "idle", refreshFailed: false, healthFailed: false, health: null })
+  const [freshness, setFreshness] = useState<FreshnessState>({
+    status: "idle",
+    refreshFailed: false,
+    healthFailed: false,
+    health: null,
+  })
   const attempted = useRef(false)
   const busy = useRef(false)
-  const load = useCallback((prices: boolean) => {
-    if (!enabled || busy.current) return
-    busy.current = true
-    attempted.current = true
-    setFreshness((previous) => ({ ...previous, status: "loading" }))
-    void Effect.runPromise(Effect.all({
-      prices: Effect.either(prices ? Effect.asVoid(refreshFreshPrices()) : Effect.void).pipe(
-        Effect.tap(() => Effect.sync(() => setRev((n) => n + 1))),
-      ),
-      health: Effect.either(fetchPihpsHealth()),
-    }, { concurrency: 2 }).pipe(Effect.tap(({ prices, health }) => Effect.sync(() => {
-      setFreshness((previous) => ({
-        status: "ready", refreshFailed: prices._tag === "Left", healthFailed: health._tag === "Left",
-        health: health._tag === "Right" ? health.right : previous.health,
-      }))
-    })), Effect.ensuring(Effect.sync(() => { busy.current = false }))))
-  }, [enabled])
+  const load = useCallback(
+    (prices: boolean) => {
+      if (!enabled || busy.current) return
+      busy.current = true
+      attempted.current = true
+      setFreshness((previous) => ({ ...previous, status: "loading" }))
+      void Effect.runPromise(
+        Effect.all(
+          {
+            prices: Effect.either(prices ? Effect.asVoid(refreshFreshPrices()) : Effect.void).pipe(
+              Effect.tap(() => Effect.sync(() => setRev((n) => n + 1))),
+            ),
+            health: Effect.either(fetchPihpsHealth()),
+          },
+          { concurrency: 2 },
+        ).pipe(
+          Effect.tap(({ prices, health }) =>
+            Effect.sync(() => {
+              setFreshness((previous) => ({
+                status: "ready",
+                refreshFailed: prices._tag === "Left",
+                healthFailed: health._tag === "Left",
+                health: health._tag === "Right" ? health.right : previous.health,
+              }))
+            }),
+          ),
+          Effect.ensuring(
+            Effect.sync(() => {
+              busy.current = false
+            }),
+          ),
+        ),
+      )
+    },
+    [enabled],
+  )
   const retry = useCallback(() => load(true), [load])
   useEffect(() => {
-    void Effect.runPromise(
-      todayInJakarta().pipe(
-        Effect.tap((day) => Effect.sync(() => setToday(day))),
-      ),
-    )
+    void Effect.runPromise(todayInJakarta().pipe(Effect.tap((day) => Effect.sync(() => setToday(day)))))
   }, [])
   useEffect(() => {
     // Health still loads; prices skip only the first refresh after a valid embedded payload.

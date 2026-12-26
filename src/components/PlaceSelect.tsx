@@ -1,5 +1,17 @@
 import { useId, useMemo, useRef, useState } from "react"
-import { Button, ChevronBadge, Listbox, ListboxDisclosure, ListboxEmpty, ListboxOption, ListboxSearch, StatusMessage, cn, fieldTriggerClass, useListboxDisclosure } from "@monitor-pangan/ui"
+import {
+  Button,
+  ChevronBadge,
+  Listbox,
+  ListboxDisclosure,
+  ListboxEmpty,
+  ListboxOption,
+  ListboxSearch,
+  StatusMessage,
+  cn,
+  fieldTriggerClass,
+  useListboxDisclosure,
+} from "@monitor-pangan/ui"
 import { PLACES, nearestPlace } from "#/data/places.ts"
 
 type PlaceSelectProps = {
@@ -116,20 +128,16 @@ export function PlaceSelect({ value, onChange, error, id }: PlaceSelectProps) {
             ))}
           </Listbox>
         </ListboxDisclosure>
-        {error != null ? <p id={errorId} className="text-xs text-ember">{error}</p> : null}
+        {error != null ? (
+          <p id={errorId} className="text-xs text-ember">
+            {error}
+          </p>
+        ) : null}
       </div>
-      <Button
-        type="button"
-        variant="rect"
-        disabled={locating}
-        onClick={useCurrentLocation}
-        className="self-start"
-      >
+      <Button type="button" variant="rect" disabled={locating} onClick={useCurrentLocation} className="self-start">
         {locating ? "Mencari lokasi…" : "Gunakan lokasi saat ini"}
       </Button>
-      {locationNote != null ? (
-        <StatusMessage tone="empty" title={locationNote} bare className="px-0 py-0" />
-      ) : null}
+      {locationNote != null ? <StatusMessage tone="empty" title={locationNote} bare className="px-0 py-0" /> : null}
     </div>
   )
 }

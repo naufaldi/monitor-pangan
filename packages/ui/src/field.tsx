@@ -12,21 +12,65 @@ type FieldInputProps = InputProps & {
 }
 
 /** Keep the visible label and validation feedback connected to the input. */
-export function FieldInput({ label, hideLabel = false, hint, error, leading, wrapperClassName, id, className, ...rest }: FieldInputProps) {
+export function FieldInput({
+  label,
+  hideLabel = false,
+  hint,
+  error,
+  leading,
+  wrapperClassName,
+  id,
+  className,
+  ...rest
+}: FieldInputProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
-  const description = [rest["aria-describedby"], hint ? `${fieldId}-hint` : null, error ? `${fieldId}-error` : null].filter(Boolean).join(" ") || undefined
-  return <div className={cn("flex flex-col gap-1", wrapperClassName)}>
-    <label htmlFor={fieldId} className={cn("text-sm text-slate", hideLabel && "sr-only")}>{label}</label>
-    {leading == null
-      ? <Input {...rest} id={fieldId} className={className} aria-describedby={description} aria-invalid={error ? true : rest["aria-invalid"]} />
-      : <div className="relative">
-        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-ink">{leading}</span>
-        <Input {...rest} id={fieldId} className={cn("h-11 w-full py-0 pr-3 pl-10", className)} aria-describedby={description} aria-invalid={error ? true : rest["aria-invalid"]} />
-      </div>}
-    {hint ? <p id={`${fieldId}-hint`} className="text-xs text-slate">{hint}</p> : null}
-    {error ? <p id={`${fieldId}-error`} className="text-xs text-ember">{error}</p> : null}
-  </div>
+  const description =
+    [rest["aria-describedby"], hint ? `${fieldId}-hint` : null, error ? `${fieldId}-error` : null]
+      .filter(Boolean)
+      .join(" ") || undefined
+  return (
+    <div className={cn("flex flex-col gap-1", wrapperClassName)}>
+      <label htmlFor={fieldId} className={cn("text-sm text-slate", hideLabel && "sr-only")}>
+        {label}
+      </label>
+      {leading == null ? (
+        <Input
+          {...rest}
+          id={fieldId}
+          className={className}
+          aria-describedby={description}
+          aria-invalid={error ? true : rest["aria-invalid"]}
+        />
+      ) : (
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-semibold text-ink"
+          >
+            {leading}
+          </span>
+          <Input
+            {...rest}
+            id={fieldId}
+            className={cn("h-11 w-full py-0 pr-3 pl-10", className)}
+            aria-describedby={description}
+            aria-invalid={error ? true : rest["aria-invalid"]}
+          />
+        </div>
+      )}
+      {hint ? (
+        <p id={`${fieldId}-hint`} className="text-xs text-slate">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${fieldId}-error`} className="text-xs text-ember">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 /** Padded chevron badge used as a select affordance. */
@@ -45,7 +89,9 @@ export function ChevronBadge({ flipped }: { flipped?: boolean }) {
         strokeLinejoin="round"
         className={cn(
           "h-4 w-4 translate-y-px transition-[rotate] motion-reduce:transition-none",
-          flipped ? "rotate-180 duration-(--duration-reveal) ease-reveal" : "duration-(--duration-dismiss) ease-control",
+          flipped
+            ? "rotate-180 duration-(--duration-reveal) ease-reveal"
+            : "duration-(--duration-dismiss) ease-control",
         )}
       >
         <path d="m4 6 4 4 4-4" />
@@ -56,10 +102,12 @@ export function ChevronBadge({ flipped }: { flipped?: boolean }) {
 
 /** Single-line combobox trigger. Same height, radius and border as Input and Select. */
 export function fieldTriggerClass(className?: string): string {
-  return selectClass(cn(
-    "flex h-11 w-full items-center gap-2 py-0 pr-1.5 pl-3 text-left text-ink aria-expanded:border-slate/40 aria-invalid:border-ember",
-    className,
-  ))
+  return selectClass(
+    cn(
+      "flex h-11 w-full items-center gap-2 py-0 pr-1.5 pl-3 text-left text-ink aria-expanded:border-slate/40 aria-invalid:border-ember",
+      className,
+    ),
+  )
 }
 
 type FieldSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
@@ -71,7 +119,15 @@ type FieldSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 }
 
 /** Native select with the same chrome as the combobox trigger. The only select wrapper in the app. */
-export function FieldSelect({ label, hideLabel = false, className, wrapperClassName, id, children, ...rest }: FieldSelectProps) {
+export function FieldSelect({
+  label,
+  hideLabel = false,
+  className,
+  wrapperClassName,
+  id,
+  children,
+  ...rest
+}: FieldSelectProps) {
   const autoId = useId()
   const fieldId = id ?? autoId
   return (
@@ -80,7 +136,11 @@ export function FieldSelect({ label, hideLabel = false, className, wrapperClassN
         {label}
       </label>
       <div className="relative">
-        <Select id={fieldId} className={cn("h-11 w-full appearance-none py-0 pr-12 pl-3 text-ink", className)} {...rest}>
+        <Select
+          id={fieldId}
+          className={cn("h-11 w-full appearance-none py-0 pr-12 pl-3 text-ink", className)}
+          {...rest}
+        >
           {children}
         </Select>
         <span className="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2">
@@ -129,10 +189,18 @@ export function FileInput({ label, accept, onFile, selectedFileName }: FileInput
         <span className={buttonClass("rect", false, "inline-flex items-center")}>Pilih foto</span>
         <span className="min-w-0 truncate text-slate">{name ?? "Belum ada foto"}</span>
       </label>
-      {name != null ? <Button variant="rect" className="self-start" onClick={() => {
-        setName(null)
-        onFile(null)
-      }}>Hapus foto</Button> : null}
+      {name != null ? (
+        <Button
+          variant="rect"
+          className="self-start"
+          onClick={() => {
+            setName(null)
+            onFile(null)
+          }}
+        >
+          Hapus foto
+        </Button>
+      ) : null}
     </div>
   )
 }

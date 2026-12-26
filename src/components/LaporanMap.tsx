@@ -22,7 +22,10 @@ type LaporanMapProps = {
 export function LaporanMap({ rows, outlet, commodityId, onProvince }: LaporanMapProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const markers = useMemo(() => pins(rows, outlet, commodityId), [rows, outlet, commodityId])
-  const selectedRows = rows.filter((row) => row.placeCode === selected && row.outlet === outlet && (commodityId == null || row.commodityId === commodityId))
+  const selectedRows = rows.filter(
+    (row) =>
+      row.placeCode === selected && row.outlet === outlet && (commodityId == null || row.commodityId === commodityId),
+  )
   const median = selected != null && commodityId != null ? cityMedian(rows, selected, commodityId, outlet) : null
   const place = selected == null ? null : placeByCode(selected)
 
@@ -81,11 +84,15 @@ export function LaporanMap({ rows, outlet, commodityId, onProvince }: LaporanMap
                   unit={COMMODITIES.find((item) => item.id === commodityId)?.unit ?? "kg"}
                   size="compact"
                 />
-                <span>dari {median.count} laporan. {CITY_MEDIAN_CAPTION}</span>
+                <span>
+                  dari {median.count} laporan. {CITY_MEDIAN_CAPTION}
+                </span>
               </p>
             ) : null}
             {selectedRows.length > 0 ? <p className="text-xs text-slate">{DITINJAU_COPY}</p> : null}
-            {commodityId != null && selectedRows.length === 0 ? <StatusMessage tone="empty" title={PIN_COMMODITY_EMPTY} bare className="px-0 py-0" /> : null}
+            {commodityId != null && selectedRows.length === 0 ? (
+              <StatusMessage tone="empty" title={PIN_COMMODITY_EMPTY} bare className="px-0 py-0" />
+            ) : null}
           </div>
           <ReportRows rows={selectedRows} />
         </Card>

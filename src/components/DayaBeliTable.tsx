@@ -1,5 +1,15 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
-import { Badge, Panel, SearchInput, SegmentedControl, StatusMessage, cn, tableClass, tdClass, thClass } from "@monitor-pangan/ui"
+import {
+  Badge,
+  Panel,
+  SearchInput,
+  SegmentedControl,
+  StatusMessage,
+  cn,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@monitor-pangan/ui"
 
 import { tierChipClass, tierLabel, tierSwatchClass } from "#/components/daya-beli-tier.ts"
 import type { PriceUnit } from "#/data/catalog.ts"
@@ -24,9 +34,7 @@ function useTableScroll(rowCount: number) {
     const measure = () => {
       const overflow = el.scrollWidth - el.clientWidth > 8
       const more = overflow && el.scrollWidth - el.clientWidth - el.scrollLeft > 8
-      setScroll((prev) =>
-        prev.overflow === overflow && prev.more === more ? prev : { overflow, more },
-      )
+      setScroll((prev) => (prev.overflow === overflow && prev.more === more ? prev : { overflow, more }))
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -50,20 +58,11 @@ type DayaBeliTableProps = {
 }
 
 /** Ranked formal-worker purchasing-power table. Gap provinces stay unranked at the bottom. */
-export function DayaBeliTable({
-  commodityName,
-  unit,
-  wageYear,
-  priceDate,
-  rows,
-}: DayaBeliTableProps) {
+export function DayaBeliTable({ commodityName, unit, wageYear, priceDate, rows }: DayaBeliTableProps) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<AffordabilitySort>("amount-desc")
 
-  const visible = useMemo(
-    () => filterAffordability(sortAffordability(rows, sort), query),
-    [rows, sort, query],
-  )
+  const visible = useMemo(() => filterAffordability(sortAffordability(rows, sort), query), [rows, sort, query])
   const ranked = rows.filter((row) => row.amount != null).length
   const firstGap = visible.findIndex((row) => row.amount == null)
   const scroll = useTableScroll(visible.length)
@@ -87,10 +86,12 @@ export function DayaBeliTable({
           />
           <SegmentedControl
             label="Urutkan daya beli"
-            options={[
-              { value: "amount-desc", label: "Daya beli tertinggi" },
-              { value: "amount-asc", label: "Daya beli terendah" },
-            ] as const}
+            options={
+              [
+                { value: "amount-desc", label: "Daya beli tertinggi" },
+                { value: "amount-asc", label: "Daya beli terendah" },
+              ] as const
+            }
             value={sort === "amount-asc" ? "amount-asc" : "amount-desc"}
             onChange={setSort}
             className="grid grid-cols-2 lg:flex"
@@ -113,7 +114,6 @@ export function DayaBeliTable({
         </ul>
       }
     >
-
       {visible.length === 0 ? (
         <StatusMessage tone="empty" title="Tidak ada provinsi yang cocok dengan pencarian." bare />
       ) : (
@@ -136,18 +136,10 @@ export function DayaBeliTable({
                 </caption>
                 <thead>
                   <tr>
-                    <th className={thClass("start", "sticky top-0 left-0 z-30 border-r")}>
-                      Provinsi
-                    </th>
-                    <th className={thClass("end", "sticky top-0 z-20")}>
-                      Daya beli pekerja formal
-                    </th>
-                    <th className={thClass("end", "sticky top-0 z-20")}>
-                      Harga rata-rata provinsi
-                    </th>
-                    <th className={thClass("end", "sticky top-0 z-20")}>
-                      UMP {wageYear} pekerja formal
-                    </th>
+                    <th className={thClass("start", "sticky top-0 left-0 z-30 border-r")}>Provinsi</th>
+                    <th className={thClass("end", "sticky top-0 z-20")}>Daya beli pekerja formal</th>
+                    <th className={thClass("end", "sticky top-0 z-20")}>Harga rata-rata provinsi</th>
+                    <th className={thClass("end", "sticky top-0 z-20")}>UMP {wageYear} pekerja formal</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -170,7 +162,10 @@ export function DayaBeliTable({
                         <tr>
                           <td
                             className={cn(
-                              tdClass("start", "relative sticky left-0 z-10 min-w-40 max-w-48 border-r py-3 sm:max-w-none sm:whitespace-nowrap"),
+                              tdClass(
+                                "start",
+                                "relative sticky left-0 z-10 min-w-40 max-w-48 border-r py-3 sm:max-w-none sm:whitespace-nowrap",
+                              ),
                               surface,
                             )}
                           >
@@ -199,21 +194,11 @@ export function DayaBeliTable({
                               </span>
                             )}
                           </td>
-                          <td
-                            className={cn(
-                              tdClass("end", "py-3"),
-                              surface,
-                              missing && "text-slate",
-                            )}
-                          >
+                          <td className={cn(tdClass("end", "py-3"), surface, missing && "text-slate")}>
                             {row.price == null ? "data tidak tersedia" : formatPrice(row.price, unit)}
                           </td>
                           <td
-                            className={cn(
-                              tdClass("end", "py-3"),
-                              surface,
-                              row.wageRpPerBulan == null && "text-slate",
-                            )}
+                            className={cn(tdClass("end", "py-3"), surface, row.wageRpPerBulan == null && "text-slate")}
                           >
                             {row.wageRpPerBulan == null
                               ? "data tidak tersedia"

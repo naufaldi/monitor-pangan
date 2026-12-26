@@ -55,18 +55,14 @@ it.effect("social URLs are absolute and canonical URLs drop the commodity query"
     assert.strictEqual(absoluteUrl("/laporan"), `${SITE_ORIGIN}/laporan`)
     assert.strictEqual(absoluteUrl("/lapor"), `${SITE_ORIGIN}/lapor`)
     for (const id of IDS) {
-      const image = seoMeta(id).find(
-        (tag) => "property" in tag && tag.property === "og:image",
-      )
+      const image = seoMeta(id).find((tag) => "property" in tag && tag.property === "og:image")
       assert.ok(image && "content" in image)
       assert.strictEqual(image.content, `${SITE_ORIGIN}/og.png`)
       const canonical = seoLinks(id)[0]
       assert.strictEqual(canonical.rel, "canonical")
       assert.strictEqual(canonical.href.includes("komoditas"), false)
       assert.strictEqual(canonical.href.startsWith(`${SITE_ORIGIN}/`), true)
-      const verification = seoMeta(id).find(
-        (tag) => "name" in tag && tag.name === "google-site-verification",
-      )
+      const verification = seoMeta(id).find((tag) => "name" in tag && tag.name === "google-site-verification")
       if (SEARCH_CONSOLE_VERIFICATION.length > 0) {
         assert.ok(verification && "content" in verification)
         assert.strictEqual(verification.content, SEARCH_CONSOLE_VERIFICATION)
@@ -126,9 +122,9 @@ it.effect("stamp rewrites head tags and leaves the body title alone", () =>
     assert.ok(head.includes(`${SITE_ORIGIN}/og.png`))
     assert.ok(stamped.includes(`<body>${home.title}</body>`))
     const page = (
-      JSON.parse(
-        head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "{}",
-      ) as { "@graph": Array<{ "@type": string; url: string }> }
+      JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] ?? "{}") as {
+        "@graph": Array<{ "@type": string; url: string }>
+      }
     )["@graph"].find((node) => node["@type"] === "WebPage")
     assert.strictEqual(page?.url, "https://monitor.naufaldi.com/tren")
   }),

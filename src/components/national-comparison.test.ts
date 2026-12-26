@@ -7,13 +7,27 @@ import { tableCoverage } from "./PriceTable.tsx"
 import { ProvincePanel } from "./ProvincePanel.tsx"
 
 function visibleText(html: string): string {
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
-const panel = (price: number | null, unit: "kg" | "liter" = "kg") => visibleText(renderToStaticMarkup(createElement(ProvincePanel, {
-  commodityName: "Beras", provinceName: "Kalimantan Tengah", price, average: 16350,
-  min: 13900, max: 19950, unit, date: "2026-09-16",
-})))
+const panel = (price: number | null, unit: "kg" | "liter" = "kg") =>
+  visibleText(
+    renderToStaticMarkup(
+      createElement(ProvincePanel, {
+        commodityName: "Beras",
+        provinceName: "Kalimantan Tengah",
+        price,
+        average: 16350,
+        min: 13900,
+        max: 19950,
+        unit,
+        date: "2026-09-16",
+      }),
+    ),
+  )
 
 it.effect("names a province above the national mean in rupiah, not as a rise", () =>
   Effect.sync(() => {
@@ -38,7 +52,10 @@ it.effect("words below, equal and per-liter comparisons without inventing a gap"
     assert.isNull(nationalComparison(19950, null))
     assert.isNull(nationalComparison(19950, 0))
     assert.isNull(nationalComparison(null, 16350))
-    assert.strictEqual(nationalComparisonText(nationalComparison(13900, 16350)!, "kg"), "Rp 2.450/kg di bawah rata-rata nasional")
+    assert.strictEqual(
+      nationalComparisonText(nationalComparison(13900, 16350)!, "kg"),
+      "Rp 2.450/kg di bawah rata-rata nasional",
+    )
   }),
 )
 

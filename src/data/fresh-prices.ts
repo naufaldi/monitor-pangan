@@ -16,9 +16,7 @@ let current: FreshState | null = null
 /** Merge PIHPS rows newer than the baked snapshot. Empty input clears the overlay. */
 export function applyFreshPrices(payload: FreshPayload): void {
   const observed = new Set(Object.keys(payload.prices).map((key) => key.substring(0, key.indexOf(":"))))
-  const dates = payload.dates
-    .filter((date) => date > STATIC_LIVE_THROUGH && observed.has(date))
-    .sort()
+  const dates = payload.dates.filter((date) => date > STATIC_LIVE_THROUGH && observed.has(date)).sort()
   current = dates.length === 0 ? null : { dates, prices: payload.prices }
 }
 

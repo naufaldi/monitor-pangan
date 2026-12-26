@@ -1,6 +1,14 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import { formatDateLong, formatDateShort, formatMonthYear, formatPct, formatRupiahAmount, formatSeriesDate, parseRupiahInput } from "./format.ts"
+import {
+  formatDateLong,
+  formatDateShort,
+  formatMonthYear,
+  formatPct,
+  formatRupiahAmount,
+  formatSeriesDate,
+  parseRupiahInput,
+} from "./format.ts"
 
 it.effect("formats positive and negative percent deltas with Indonesian grouping and rounding", () =>
   Effect.sync(() => {

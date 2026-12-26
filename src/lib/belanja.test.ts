@@ -13,11 +13,17 @@ const prices = {
 it.effect("one trip buys five groceries with change, and adjusts when rice costs more", () =>
   Effect.sync(() => {
     const basket = planBasket(prices)
-    assert.deepStrictEqual(basket.lines.map(line => line.cost), [32000, 22500, 22000, 12000, 9000])
+    assert.deepStrictEqual(
+      basket.lines.map((line) => line.cost),
+      [32000, 22500, 22000, 12000, 9000],
+    )
     assert.strictEqual(basket.total, 97500)
     assert.strictEqual(basket.remaining, 2500)
     const expensive = planBasket({ ...prices, beras: 32000 })
-    assert.deepStrictEqual(expensive.lines.map(line => line.amount), [1500, 500, 1000, 200, 100])
+    assert.deepStrictEqual(
+      expensive.lines.map((line) => line.amount),
+      [1500, 500, 1000, 200, 100],
+    )
     assert.strictEqual(expensive.total, 99000)
     assert.strictEqual(sameBasketTotal(expensive, prices), 75000)
     assert.isNull(sameBasketTotal(expensive, { ...prices, beras: null }))
@@ -36,8 +42,8 @@ it.effect("fractional rupiah cannot push the rounded receipt over budget", () =>
 it.effect("no observation is not a free item; an unaffordable item stays distinct", () =>
   Effect.sync(() => {
     const basket = planBasket({ beras: null, "telur-ayam": NaN, "cabai-merah": 0, "minyak-goreng": 101000 })
-    assert.strictEqual(basket.lines.filter(line => line.price == null).length, 4)
-    assert.isTrue(basket.lines.every(line => line.amount === 0))
+    assert.strictEqual(basket.lines.filter((line) => line.price == null).length, 4)
+    assert.isTrue(basket.lines.every((line) => line.amount === 0))
     assert.strictEqual(basket.remaining, 100000)
   }),
 )

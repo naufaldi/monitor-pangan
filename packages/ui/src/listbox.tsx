@@ -50,7 +50,7 @@ export function ListboxDisclosure({ open, children }: { open: boolean; children:
     const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'))
     if (options.length === 0) return
     const index = options.findIndex((option) => option === event.target)
-    const next = event.key === "ArrowDown" ? (index + 1) % options.length : (index <= 0 ? options.length - 1 : index - 1)
+    const next = event.key === "ArrowDown" ? (index + 1) % options.length : index <= 0 ? options.length - 1 : index - 1
     event.preventDefault()
     options[next]?.focus()
   }
@@ -60,12 +60,15 @@ export function ListboxDisclosure({ open, children }: { open: boolean; children:
       data-closed={open ? undefined : ""}
       inert={!open}
       onKeyDown={onKeyDown}
-      className={cardClass("none", cn(
-        "absolute inset-x-0 top-full z-(--z-menu) mt-1 origin-top scale-100 overflow-hidden shadow-lg",
-        "data-closed:pointer-events-none data-closed:hidden data-closed:-translate-y-1 data-closed:scale-[0.98] data-closed:opacity-0 starting:-translate-y-1 starting:scale-[0.98] starting:opacity-0",
-        "transition-[opacity,translate,scale,display] transition-discrete duration-(--duration-reveal) ease-reveal data-closed:duration-(--duration-dismiss) data-closed:ease-control",
-        "motion-reduce:transition-none",
-      ))}
+      className={cardClass(
+        "none",
+        cn(
+          "absolute inset-x-0 top-full z-(--z-menu) mt-1 origin-top scale-100 overflow-hidden shadow-lg",
+          "data-closed:pointer-events-none data-closed:hidden data-closed:-translate-y-1 data-closed:scale-[0.98] data-closed:opacity-0 starting:-translate-y-1 starting:scale-[0.98] starting:opacity-0",
+          "transition-[opacity,translate,scale,display] transition-discrete duration-(--duration-reveal) ease-reveal data-closed:duration-(--duration-dismiss) data-closed:ease-control",
+          "motion-reduce:transition-none",
+        ),
+      )}
     >
       {children}
     </div>
@@ -139,7 +142,13 @@ type ListboxOptionProps = {
 export function ListboxOption({ selected, onSelect, children, hint }: ListboxOptionProps) {
   return (
     <li role="presentation">
-      <button type="button" role="option" aria-selected={selected} onClick={onSelect} className={listboxOptionClass(selected)}>
+      <button
+        type="button"
+        role="option"
+        aria-selected={selected}
+        onClick={onSelect}
+        className={listboxOptionClass(selected)}
+      >
         <svg
           aria-hidden="true"
           viewBox="0 0 16 16"
@@ -164,12 +173,20 @@ export function ListboxGroup({ label, children }: { label: string; children: Rea
   const labelId = useId()
   return (
     <li role="presentation">
-      <p id={labelId} className="px-4 pt-2 pb-1 text-xs font-semibold text-slate">{label}</p>
-      <ul role="group" aria-labelledby={labelId}>{children}</ul>
+      <p id={labelId} className="px-4 pt-2 pb-1 text-xs font-semibold text-slate">
+        {label}
+      </p>
+      <ul role="group" aria-labelledby={labelId}>
+        {children}
+      </ul>
     </li>
   )
 }
 
 export function ListboxEmpty({ children }: { children: ReactNode }) {
-  return <li role="presentation" className="px-4 py-3 text-sm text-slate">{children}</li>
+  return (
+    <li role="presentation" className="px-4 py-3 text-sm text-slate">
+      {children}
+    </li>
+  )
 }

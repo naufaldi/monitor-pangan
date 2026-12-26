@@ -52,18 +52,26 @@ export const adminAuthFromEnv = (env: AdminEnv) => {
     password == null ? "ADMIN_PASSWORD_HASH" : null,
     secret.length < MIN_SESSION_SECRET ? "ADMIN_SESSION_SECRET" : null,
   ].filter((name): name is string => name != null)
-  const config: AdminConfig | null = password == null || missing.length > 0
-    ? null
-    : { email, password, signingKey: encoder.encode(`${secret}\u0000${email}\u0000${env.ADMIN_PASSWORD_HASH}`) }
+  const config: AdminConfig | null =
+    password == null || missing.length > 0
+      ? null
+      : { email, password, signingKey: encoder.encode(`${secret}\u0000${email}\u0000${env.ADMIN_PASSWORD_HASH}`) }
   return Layer.succeed(AdminAuth, { config, missing, limiter: env.ADMIN_LOGIN_LIMITER ?? null })
 }
 
-const toBase64Url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
-const fromBase64Url = (value: string) => Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "="), (char) => char.charCodeAt(0))
+const toBase64Url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "")
+const fromBase64Url = (value: string) =>
+  Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "="), (char) => char.charCodeAt(0))
 const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
 
 const hmacKey = (material: Uint8Array<ArrayBuffer>) =>
-  Effect.tryPromise(() => crypto.subtle.importKey("raw", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]))
+  Effect.tryPromise(() =>
+    crypto.subtle.importKey("raw", material, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]),
+  )
 
 /** True only for the configured email and password. Derives once either way so timing does not reveal which part failed. */
 export const verifyCredentials = Effect.fn("AdminAuth.verify")(function* (email: string, password: string) {
@@ -114,7 +122,9 @@ export const hasAdminSession = Effect.fn("AdminAuth.session")(function* (request
     const key = yield* hmacKey(config.signingKey)
     const signature = fromBase64Url(match[3] ?? "")
     if (toBase64Url(signature) !== match[3]) return false
-    return yield* Effect.tryPromise(() => crypto.subtle.verify("HMAC", key, signature, encoder.encode(`v1.${match[1]}.${match[2]}`)))
+    return yield* Effect.tryPromise(() =>
+      crypto.subtle.verify("HMAC", key, signature, encoder.encode(`v1.${match[1]}.${match[2]}`)),
+    )
   }).pipe(Effect.orElseSucceed(() => false))
 })
 

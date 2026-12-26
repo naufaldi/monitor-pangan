@@ -11,9 +11,7 @@ export type ProvinceFeature = {
   geometry: unknown
 }
 
-function provinceOf(feature: {
-  properties: Record<string, unknown>
-}): Province | null {
+function provinceOf(feature: { properties: Record<string, unknown> }): Province | null {
   const code = feature.properties["REGION_CODE"]
   const name = feature.properties["name"]
   if (typeof code !== "string" || typeof name !== "string") return null
@@ -29,9 +27,7 @@ export function loadProvinces(): Province[] {
       seen.set(province.code, province.name)
     }
   }
-  return [...seen.entries()]
-    .map(([code, name]) => ({ code, name }))
-    .sort((a, b) => a.code.localeCompare(b.code))
+  return [...seen.entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.code.localeCompare(b.code))
 }
 
 export function provinceFeatures(): ProvinceFeature[] {

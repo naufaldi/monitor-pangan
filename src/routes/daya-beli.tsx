@@ -8,12 +8,7 @@ import { DayaBeliTable } from "#/components/DayaBeliTable.tsx"
 import { SnapshotCoverage } from "#/components/PriceFreshness.tsx"
 import { WageProvenance } from "#/components/WageProvenance.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
-import {
-  dataBadge,
-  latestLiveDate,
-  liveSurveyDates,
-  provider,
-} from "#/data/snapshot-provider.ts"
+import { dataBadge, latestLiveDate, liveSurveyDates, provider } from "#/data/snapshot-provider.ts"
 import { UMP_2026, UMP_YEAR } from "#/data/wages.ts"
 import { affordabilityEnds, buildAffordabilityRows } from "#/lib/daya-beli.ts"
 import { parseCommoditySearch } from "#/lib/commodity-search.ts"
@@ -45,10 +40,7 @@ function pinnedPriceDate(commodityId: string): string {
 
 function DayaBeliPage() {
   const provinces = useMemo(() => provider.provinces(), [])
-  const wages = useMemo(
-    () => new Map(UMP_2026.map((wage) => [wage.regionCode, wage.amountRpPerBulan])),
-    [],
-  )
+  const wages = useMemo(() => new Map(UMP_2026.map((wage) => [wage.regionCode, wage.amountRpPerBulan])), [])
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const commodityId = search.komoditas ?? COMMODITIES[0]?.id ?? ""
@@ -62,10 +54,7 @@ function DayaBeliPage() {
   const priceDate = useMemo(() => pinnedPriceDate(commodity.id), [commodity.id, rev])
   const sampleNote = usePageSourceNote(latestLiveDate())
   const priceNote = usePageSourceNote(priceDate)
-  const snapshot = useMemo(
-    () => provider.snapshot(priceDate, commodity.id),
-    [priceDate, commodity.id, rev],
-  )
+  const snapshot = useMemo(() => provider.snapshot(priceDate, commodity.id), [priceDate, commodity.id, rev])
   const rows = useMemo(() => {
     const prices = new Map(snapshot.rows.map((row) => [row.regionCode, row.price]))
     return buildAffordabilityRows({
@@ -90,20 +79,16 @@ function DayaBeliPage() {
       <StickyToolbar className="py-3">
         <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <CommoditySelect
-              commodities={COMMODITIES}
-              value={commodity.id}
-              onChange={setCommodityId}
-            />
+            <CommoditySelect commodities={COMMODITIES} value={commodity.id} onChange={setCommodityId} />
           </div>
-          <Badge tone="neutral" className="self-start sm:self-center">UMP {UMP_YEAR} pekerja formal</Badge>
+          <Badge tone="neutral" className="self-start sm:self-center">
+            UMP {UMP_YEAR} pekerja formal
+          </Badge>
         </div>
       </StickyToolbar>
 
       {isSample ? (
-        <p className="text-sm text-slate">
-          {sampleNote} Tabel daya beli disembunyikan untuk data contoh.
-        </p>
+        <p className="text-sm text-slate">{sampleNote} Tabel daya beli disembunyikan untuk data contoh.</p>
       ) : (
         <>
           <SnapshotCoverage pricedCount={snapshot.pricedCount} total={snapshot.rows.length} date={snapshot.date} />
@@ -130,13 +115,12 @@ function DayaBeliPage() {
 
           <section className="flex flex-col gap-2 text-sm">
             <p className="text-slate">
-              N {commodity.unit} = UMP {UMP_YEAR} per provinsi ÷ harga rata-rata
-              provinsi {formatDateShort(priceDate)} (PIHPS eceran). Harga =
-              rata-rata kab/kota yang disurvei, bukan harga di tiap kab/kota.
+              N {commodity.unit} = UMP {UMP_YEAR} per provinsi ÷ harga rata-rata provinsi {formatDateShort(priceDate)}{" "}
+              (PIHPS eceran). Harga = rata-rata kab/kota yang disurvei, bukan harga di tiap kab/kota.
             </p>
             <p className="text-slate">
-              UMP hanya berlaku bagi pekerja formal. Sel kosong = data tidak
-              tersedia (termasuk Papua pecahan 93–96), bukan nol.
+              UMP hanya berlaku bagi pekerja formal. Sel kosong = data tidak tersedia (termasuk Papua pecahan 93–96),
+              bukan nol.
             </p>
             <WageProvenance />
           </section>

@@ -47,20 +47,34 @@ function surveyLine(date: string, today: string | null): string {
   return today != null && date < today ? `${line} · bukan harga hari ini` : line
 }
 
-function SourceNote({ series, today, provinceFallback }: Pick<NationalHntPriceProps, "series" | "today" | "provinceFallback">) {
+function SourceNote({
+  series,
+  today,
+  provinceFallback,
+}: Pick<NationalHntPriceProps, "series" | "today" | "provinceFallback">) {
   return (
     <div className="grid gap-1 text-xs text-slate">
       <p>
-        HNT (Harga Nasional Tertimbang) SP2KP Kemendag adalah rata-rata tertimbang nasional. Ini bukan harga di setiap provinsi dan bukan angka PIHPS.
+        HNT (Harga Nasional Tertimbang) SP2KP Kemendag adalah rata-rata tertimbang nasional. Ini bukan harga di setiap
+        provinsi dan bukan angka PIHPS.
       </p>
       <p>{hntAttribution(series, today)}</p>
-      <p className="mt-1 text-sm">Belum ada harga provinsi. Memilih provinsi beralih ke harga PIHPS {provinceFallback.toLowerCase()}.</p>
+      <p className="mt-1 text-sm">
+        Belum ada harga provinsi. Memilih provinsi beralih ke harga PIHPS {provinceFallback.toLowerCase()}.
+      </p>
     </div>
   )
 }
 
 /** National HNT price for one national-only staple, with its own survey date and source below it. */
-export function NationalHntPrice({ commodity, status, series, today, provinceFallback, onRetry }: NationalHntPriceProps) {
+export function NationalHntPrice({
+  commodity,
+  status,
+  series,
+  today,
+  provinceFallback,
+  onRetry,
+}: NationalHntPriceProps) {
   const label = `${commodity.name} · Nasional (HNT)`
   const note = <SourceNote {...(series != null ? { series } : {})} today={today} provinceFallback={provinceFallback} />
   const latest = series?.latest
@@ -73,7 +87,13 @@ export function NationalHntPrice({ commodity, status, series, today, provinceFal
             Mengambil harga nasional dari SP2KP Kemendag.
           </StatusMessage>
         ) : status === "error" ? (
-          <StatusMessage tone="error" title="Harga HNT gagal dimuat" bare className="px-0 py-0" action={<Button onClick={onRetry}>Coba lagi</Button>}>
+          <StatusMessage
+            tone="error"
+            title="Harga HNT gagal dimuat"
+            bare
+            className="px-0 py-0"
+            action={<Button onClick={onRetry}>Coba lagi</Button>}
+          >
             Periksa koneksi lalu coba lagi.
           </StatusMessage>
         ) : (
@@ -92,11 +112,15 @@ export function NationalHntPrice({ commodity, status, series, today, provinceFal
       label={label}
       amount={formatRupiah(latest.price)}
       unit={commodity.unit}
-      change={change == null ? <span className="text-sm text-slate">Tanpa pembanding</span> : (
-        <Delta direction={change.direction} className="font-bold">
-          {`${change.rp === 0 ? "Tetap" : formatRupiah(change.rp, true)} sejak ${formatDateShort(change.prevDate)}`}
-        </Delta>
-      )}
+      change={
+        change == null ? (
+          <span className="text-sm text-slate">Tanpa pembanding</span>
+        ) : (
+          <Delta direction={change.direction} className="font-bold">
+            {`${change.rp === 0 ? "Tetap" : formatRupiah(change.rp, true)} sejak ${formatDateShort(change.prevDate)}`}
+          </Delta>
+        )
+      }
       meta={surveyLine(latest.date, today)}
       footer={note}
     />
@@ -106,7 +130,10 @@ export function NationalHntPrice({ commodity, status, series, today, provinceFal
 /** Reads the national HNT endpoint on its own request. It never waits for, or feeds, a PIHPS snapshot. */
 export function useSp2kpNational() {
   const load = useCallback(
-    () => fetchSp2kpNational().pipe(Effect.mapError((error) => new PriceFetchError({ kind: "request", message: error.message }))),
+    () =>
+      fetchSp2kpNational().pipe(
+        Effect.mapError((error) => new PriceFetchError({ kind: "request", message: error.message })),
+      ),
     [],
   )
   return usePriceRequest("sp2kp-national", null, load)

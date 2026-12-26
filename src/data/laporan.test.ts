@@ -12,7 +12,10 @@ it.effect("names each missing or invalid report field instead of failing the who
       price: "Harga harus antara Rp 100 dan Rp 1.000.000.",
       alias: "Nama panggilan tidak boleh berisi tautan.",
     })
-    assert.deepStrictEqual(reportFieldErrors({ price: 1_000_001, placeCode: "3171", alias: "" }).price, "Harga harus antara Rp 100 dan Rp 1.000.000.")
+    assert.deepStrictEqual(
+      reportFieldErrors({ price: 1_000_001, placeCode: "3171", alias: "" }).price,
+      "Harga harus antara Rp 100 dan Rp 1.000.000.",
+    )
   }),
 )
 

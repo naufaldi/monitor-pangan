@@ -43,7 +43,10 @@ function controlledPost() {
   return { post, calls, deferreds }
 }
 
-const failingPost = (status: number): DecisionPost => () => Effect.fail(new LaporanClientError({ status }))
+const failingPost =
+  (status: number): DecisionPost =>
+  () =>
+    Effect.fail(new LaporanClientError({ status }))
 
 it.effect("in-flight guard blocks competing decisions on one report, allows another, and recovers on settlement", () =>
   Effect.gen(function* () {
@@ -116,7 +119,10 @@ it.effect("success reloads the relevant scope and leaves no feedback", () =>
 
 it.effect("409 and 404 reconcile the relevant list and keep durable feedback that names no moderation outcome", () =>
   Effect.gen(function* () {
-    for (const [status, kind] of [[409, "conflict"], [404, "missing"]] as const) {
+    for (const [status, kind] of [
+      [409, "conflict"],
+      [404, "missing"],
+    ] as const) {
       const controller = createDecisionController(failingPost(status))
       const { req, calls } = makeReq({ scope: "pending" })
       yield* controller.decide(req)
@@ -141,27 +147,33 @@ it.effect("definite request rejections leave controls available without an autom
       yield* controller.decide(req)
       assert.strictEqual(calls.reload, 0)
       assert.strictEqual(calls.reject, 0)
-      assert.deepStrictEqual(controller.getSnapshot().feedback, { id: "report-a", scope: "pending", kind: "unavailable" })
+      assert.deepStrictEqual(controller.getSnapshot().feedback, {
+        id: "report-a",
+        scope: "pending",
+        kind: "unavailable",
+      })
       assert.deepStrictEqual(controller.getSnapshot().inflight, {})
     }
   }),
 )
 
-it.effect("network loss and server errors leave an uncertain outcome and offer reconciliation without resubmitting", () =>
-  Effect.gen(function* () {
-    for (const status of [0, 500, 502, 503]) {
-      const controller = createDecisionController(failingPost(status))
-      const { req, calls } = makeReq()
-      yield* controller.decide(req)
-      assert.strictEqual(calls.reload, 0)
-      assert.strictEqual(calls.reject, 0)
-      assert.deepStrictEqual(controller.getSnapshot().feedback, { id: "report-a", scope: "pending", kind: "unknown" })
-      assert.deepStrictEqual(controller.getSnapshot().inflight, {})
-      const copy = DECISION_FAILURE_COPY.unknown
-      assert.strictEqual(copy.reload, true)
-      assert.include(copy.body, "mungkin sudah tersimpan")
-    }
-  }),
+it.effect(
+  "network loss and server errors leave an uncertain outcome and offer reconciliation without resubmitting",
+  () =>
+    Effect.gen(function* () {
+      for (const status of [0, 500, 502, 503]) {
+        const controller = createDecisionController(failingPost(status))
+        const { req, calls } = makeReq()
+        yield* controller.decide(req)
+        assert.strictEqual(calls.reload, 0)
+        assert.strictEqual(calls.reject, 0)
+        assert.deepStrictEqual(controller.getSnapshot().feedback, { id: "report-a", scope: "pending", kind: "unknown" })
+        assert.deepStrictEqual(controller.getSnapshot().inflight, {})
+        const copy = DECISION_FAILURE_COPY.unknown
+        assert.strictEqual(copy.reload, true)
+        assert.include(copy.body, "mungkin sudah tersimpan")
+      }
+    }),
 )
 
 it.effect("a settlement after invalidate fires no stale callbacks, and a fresh decision still works", () =>

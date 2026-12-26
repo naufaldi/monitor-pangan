@@ -42,9 +42,7 @@ export const fetchReports = (query: LaporanQuery, fetcher: typeof fetch = fetch)
     })
     if (!response.ok) return yield* Effect.fail(failed(response.status))
     const json = yield* readJson(response)
-    return yield* Schema.decodeUnknown(ReportsPayloadSchema)(json).pipe(
-      Effect.mapError(() => failed(response.status)),
-    )
+    return yield* Schema.decodeUnknown(ReportsPayloadSchema)(json).pipe(Effect.mapError(() => failed(response.status)))
   })
 
 /** Page bound for one 30-day window. The store has no matching total cap. */
@@ -169,12 +167,13 @@ const DecideResponseSchema = Schema.Struct({ changed: Schema.Boolean })
 export const postDecisionResult = (body: DecideBody, fetcher: typeof fetch = fetch) =>
   Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
-      try: () => fetcher("/api/admin/decide", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      }),
+      try: () =>
+        fetcher("/api/admin/decide", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
       catch: () => failed(0),
     })
     if (!response.ok) return yield* Effect.fail(failed(response.status))

@@ -3,30 +3,55 @@ import { CivilDateSchema, CommodityIdSchema, RegionCodeSchema } from "../data/pr
 import type { D1Database } from "./d1-store.ts"
 
 export const ArchiveEpochSchema = Schema.String.pipe(Schema.pattern(/^[a-f0-9]{32}$/))
-export const ArchiveSequenceSchema = Schema.Number.pipe(Schema.int(), Schema.positive(), Schema.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER))
-export const ArchiveTimestampSchema = Schema.String.pipe(Schema.filter((value) => {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false
-  const parsed = DateTime.make(value)
-  return Option.isSome(parsed) && DateTime.formatIso(parsed.value) === (value.includes(".") ? value : value.replace("Z", ".000Z"))
-}))
-export const ArchiveSourceRefSchema = Schema.NullOr(Schema.String.pipe(Schema.pattern(
-  /^(?:pihps-grid:\d{4}-\d{2}-\d{2}:\d{2}|git:[a-f0-9]{40}:public\/series\/\d{4}\.json|d1:pihps:[a-f0-9]{32}:\d+)$/,
-)))
-const Observation = Schema.Tuple(CommodityIdSchema, RegionCodeSchema,
-  Schema.Number.pipe(Schema.int(), Schema.finite(), Schema.positive()), ArchiveSourceRefSchema)
+export const ArchiveSequenceSchema = Schema.Number.pipe(
+  Schema.int(),
+  Schema.positive(),
+  Schema.lessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+)
+export const ArchiveTimestampSchema = Schema.String.pipe(
+  Schema.filter((value) => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false
+    const parsed = DateTime.make(value)
+    return (
+      Option.isSome(parsed) &&
+      DateTime.formatIso(parsed.value) === (value.includes(".") ? value : value.replace("Z", ".000Z"))
+    )
+  }),
+)
+export const ArchiveSourceRefSchema = Schema.NullOr(
+  Schema.String.pipe(
+    Schema.pattern(
+      /^(?:pihps-grid:\d{4}-\d{2}-\d{2}:\d{2}|git:[a-f0-9]{40}:public\/series\/\d{4}\.json|d1:pihps:[a-f0-9]{32}:\d+)$/,
+    ),
+  ),
+)
+const Observation = Schema.Tuple(
+  CommodityIdSchema,
+  RegionCodeSchema,
+  Schema.Number.pipe(Schema.int(), Schema.finite(), Schema.positive()),
+  ArchiveSourceRefSchema,
+)
 export const ArchiveEventSchema = Schema.Struct({
-  schemaVersion: Schema.Literal(1), epoch: ArchiveEpochSchema, sequence: ArchiveSequenceSchema,
-  kind: Schema.Literal("daily_ingest", "d1_reconciliation"), date: CivilDateSchema,
+  schemaVersion: Schema.Literal(1),
+  epoch: ArchiveEpochSchema,
+  sequence: ArchiveSequenceSchema,
+  kind: Schema.Literal("daily_ingest", "d1_reconciliation"),
+  date: CivilDateSchema,
   capturedAt: ArchiveTimestampSchema,
   sourceCheck: Schema.NullOr(Schema.Struct({ status: Schema.Literal("live"), checkedAt: ArchiveTimestampSchema })),
   observations: Schema.Array(Observation).pipe(Schema.minItems(1), Schema.maxItems(380)),
-}).pipe(Schema.filter((event) =>
-  (event.kind === "daily_ingest" ? event.sourceCheck !== null : event.sourceCheck === null) &&
-  event.observations.every((row, i) =>
-    (i === 0 || `${event.observations[i - 1]![0]}:${event.observations[i - 1]![1]}` < `${row[0]}:${row[1]}`) &&
-    (!row[3]?.startsWith("pihps-grid:") || row[3] === `pihps-grid:${event.date}:${row[1]}`) &&
-    (!row[3]?.startsWith("git:") || row[3].endsWith(`/series/${event.date.slice(0, 4)}.json`))),
-))
+}).pipe(
+  Schema.filter(
+    (event) =>
+      (event.kind === "daily_ingest" ? event.sourceCheck !== null : event.sourceCheck === null) &&
+      event.observations.every(
+        (row, i) =>
+          (i === 0 || `${event.observations[i - 1]![0]}:${event.observations[i - 1]![1]}` < `${row[0]}:${row[1]}`) &&
+          (!row[3]?.startsWith("pihps-grid:") || row[3] === `pihps-grid:${event.date}:${row[1]}`) &&
+          (!row[3]?.startsWith("git:") || row[3].endsWith(`/series/${event.date.slice(0, 4)}.json`)),
+      ),
+  ),
+)
 export type ArchiveEvent = typeof ArchiveEventSchema.Type
 
 export const ARCHIVE_OUTBOX_SQL = `

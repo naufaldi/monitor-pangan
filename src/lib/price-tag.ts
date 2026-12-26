@@ -56,9 +56,10 @@ export function priceTagCopy(
   if (strip.sekarang == null || strip.awal == null) return null
   const amount = formatRupiah(strip.sekarang.price)
   const change = strip.delta == null ? null : { direction: strip.delta.direction, text: changeCopy(strip.delta, unit) }
-  const period = strip.kind === "range"
-    ? `${formatSeriesRange(strip.awal.date, strip.sekarang.date, resolution)} · ${observationCount(strip.observasi, resolution)}`
-    : `${formatSeriesDate(strip.sekarang.date, resolution)} · baru satu observasi`
+  const period =
+    strip.kind === "range"
+      ? `${formatSeriesRange(strip.awal.date, strip.sekarang.date, resolution)} · ${observationCount(strip.observasi, resolution)}`
+      : `${formatSeriesDate(strip.sekarang.date, resolution)} · baru satu observasi`
   const announcement = [`${heading}: ${amount}/${unit}`, change?.text, period].filter(Boolean).join(". ")
   return { amount, unit, change, period, announcement }
 }

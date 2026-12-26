@@ -17,10 +17,7 @@ type PanelProps = {
 /** Card section with a header bar. Use for every table or list block. */
 export function Panel({ title, description, toolbar, headerExtra, className, children, ...rest }: PanelProps) {
   return (
-    <section
-      aria-label={rest["aria-label"]}
-      className={cardClass("none", cn("overflow-hidden", className))}
-    >
+    <section aria-label={rest["aria-label"]} className={cardClass("none", cn("overflow-hidden", className))}>
       <div className="flex flex-col gap-3 border-b border-hairline px-4 py-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <SectionHeader title={title} description={description} />

@@ -1,19 +1,6 @@
 import type { TrendDirection, TrendResolution } from "#/data/provider.ts"
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-]
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 /** Format a YYYY-MM-DD date as "16 Sep 2026". */
 export function formatDateShort(iso: string): string {

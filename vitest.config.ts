@@ -89,16 +89,23 @@ const sharedCandidates = [
   "src/worker/sp2kp-store.test.ts",
 ]
 
-const sharedState = /\bvi\.(?:mock|doMock|unmock|doUnmock|hoisted|stubGlobal|stubEnv|spyOn|useFakeTimers|setSystemTime|resetModules)\b|\bglobalThis\.\w+\s*=(?!=)|\bprocess\.env\b[^\n;]*?=(?!=)|\bprocess\.chdir\b|\bObject\.defineProperty\(\s*(?:globalThis|window|document|navigator)\b/
+const sharedState =
+  /\bvi\.(?:mock|doMock|unmock|doUnmock|hoisted|stubGlobal|stubEnv|spyOn|useFakeTimers|setSystemTime|resetModules)\b|\bglobalThis\.\w+\s*=(?!=)|\bprocess\.env\b[^\n;]*?=(?!=)|\bprocess\.chdir\b|\bObject\.defineProperty\(\s*(?:globalThis|window|document|navigator)\b/
 
 const shared = sharedCandidates.filter((file) => existsSync(file) && !sharedState.test(readFileSync(file, "utf8")))
 
-export default mergeConfig(viteConfig, defineConfig({
-  test: {
-    projects: [
-      { extends: true, test: { name: "shared", include: shared, isolate: false } },
-      { extends: true, test: { name: "isolated", exclude: ["**/node_modules/**", "**/.git/**", "scripts/**", ...shared] } },
-      { extends: true, test: { name: "scripts", include: ["scripts/**/*.test.?(c|m)[jt]s?(x)"] } },
-    ],
-  },
-}))
+export default mergeConfig(
+  viteConfig,
+  defineConfig({
+    test: {
+      projects: [
+        { extends: true, test: { name: "shared", include: shared, isolate: false } },
+        {
+          extends: true,
+          test: { name: "isolated", exclude: ["**/node_modules/**", "**/.git/**", "scripts/**", ...shared] },
+        },
+        { extends: true, test: { name: "scripts", include: ["scripts/**/*.test.?(c|m)[jt]s?(x)"] } },
+      ],
+    },
+  }),
+)

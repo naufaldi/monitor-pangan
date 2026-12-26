@@ -120,10 +120,7 @@ export function limitedProvinceCopy(provinceName: string): string {
 }
 
 /** True when the selected series has far fewer real points than nasional. */
-export function isThinProvince(
-  selected: TrendPoint[] | null,
-  national: TrendPoint[],
-): boolean {
+export function isThinProvince(selected: TrendPoint[] | null, national: TrendPoint[]): boolean {
   if (selected == null) return false
   const n = realPoints(national).length
   const s = realPoints(selected).length

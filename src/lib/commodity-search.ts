@@ -23,17 +23,16 @@ const TimeframeSchema = Schema.Literal(...TIMEFRAMES.map((timeframe) => timefram
 export function parseProvinceSearch(search: Record<string, unknown>): ProvinceSearch {
   const commodity = parseCommoditySearch(search)
   // TanStack JSON-parses unquoted query values, so ?provinsi=31 arrives as 31.
-  const province = typeof search.provinsi === "number" && Number.isSafeInteger(search.provinsi) ? String(search.provinsi) : search.provinsi
-  return Schema.is(ProvinceCodeSchema)(province)
-    ? { ...commodity, provinsi: province }
-    : commodity
+  const province =
+    typeof search.provinsi === "number" && Number.isSafeInteger(search.provinsi)
+      ? String(search.provinsi)
+      : search.provinsi
+  return Schema.is(ProvinceCodeSchema)(province) ? { ...commodity, provinsi: province } : commodity
 }
 
 export function parseTrendSearch(search: Record<string, unknown>): TrendSearch {
   const context = parseProvinceSearch(search)
-  return Schema.is(TimeframeSchema)(search.rentang)
-    ? { ...context, rentang: search.rentang }
-    : context
+  return Schema.is(TimeframeSchema)(search.rentang) ? { ...context, rentang: search.rentang } : context
 }
 
 export function parseOverviewSearch(search: Record<string, unknown>): OverviewSearch {
@@ -52,7 +51,10 @@ export function parseHomeLocationSearch(search: Record<string, unknown>): Provin
 }
 
 /** Home alone owns a selectable civil-date search parameter. */
-export function parseHomeSearch(search: Record<string, unknown>, dates: readonly string[] = provider.dates()): HomeSearch {
+export function parseHomeSearch(
+  search: Record<string, unknown>,
+  dates: readonly string[] = provider.dates(),
+): HomeSearch {
   const commodity = parseHomeLocationSearch(search)
   return Schema.is(CivilDateSchema)(search.tanggal) && dates.includes(search.tanggal)
     ? { ...commodity, tanggal: search.tanggal }

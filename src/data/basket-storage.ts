@@ -10,13 +10,18 @@ export const SavedBasketSchema = Schema.Struct({
   date: CivilDateSchema,
   comparisonDate: Schema.NullOr(CivilDateSchema),
   quantities: Schema.Record({ key: CommodityIdSchema, value: Hundredths }),
-}).pipe(Schema.filter((basket) =>
-  (basket.comparisonDate == null || basket.comparisonDate < basket.date) &&
-  Object.values(basket.quantities).some((quantity) => quantity > 0),
-))
+}).pipe(
+  Schema.filter(
+    (basket) =>
+      (basket.comparisonDate == null || basket.comparisonDate < basket.date) &&
+      Object.values(basket.quantities).some((quantity) => quantity > 0),
+  ),
+)
 export type SavedBasket = typeof SavedBasketSchema.Type
 export type BasketStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">
-export class BasketStorageError extends Data.TaggedError("BasketStorageError")<{ readonly kind: "unavailable" | "invalid" }> {}
+export class BasketStorageError extends Data.TaggedError("BasketStorageError")<{
+  readonly kind: "unavailable" | "invalid"
+}> {}
 
 /** Storage getters can throw, including when the browser denies localStorage itself. */
 export const browserBasketStorage: BasketStorage = {
@@ -26,7 +31,10 @@ export const browserBasketStorage: BasketStorage = {
 }
 
 export const loadBasket = Effect.fn("Basket.load")(function* (storage: BasketStorage) {
-  const raw = yield* Effect.try({ try: () => storage.getItem(BASKET_STORAGE_KEY), catch: () => new BasketStorageError({ kind: "unavailable" }) })
+  const raw = yield* Effect.try({
+    try: () => storage.getItem(BASKET_STORAGE_KEY),
+    catch: () => new BasketStorageError({ kind: "unavailable" }),
+  })
   if (raw == null) return null
   if (raw.length > 4096) return yield* Effect.fail(new BasketStorageError({ kind: "invalid" }))
   return yield* Schema.decodeUnknown(Schema.parseJson(SavedBasketSchema))(raw, { onExcessProperty: "error" }).pipe(
@@ -39,14 +47,24 @@ export const saveBasket = Effect.fn("Basket.save")(function* (storage: BasketSto
   const encoded = yield* Schema.encode(Schema.parseJson(SavedBasketSchema))(basket, { onExcessProperty: "error" }).pipe(
     Effect.mapError(() => new BasketStorageError({ kind: "invalid" })),
   )
-  yield* Effect.try({ try: () => storage.setItem(BASKET_STORAGE_KEY, encoded), catch: () => new BasketStorageError({ kind: "unavailable" }) })
+  yield* Effect.try({
+    try: () => storage.setItem(BASKET_STORAGE_KEY, encoded),
+    catch: () => new BasketStorageError({ kind: "unavailable" }),
+  })
 })
 
-export const clearBasket = (storage: BasketStorage) => Effect.try({
-  try: () => storage.removeItem(BASKET_STORAGE_KEY), catch: () => new BasketStorageError({ kind: "unavailable" }),
-})
+export const clearBasket = (storage: BasketStorage) =>
+  Effect.try({
+    try: () => storage.removeItem(BASKET_STORAGE_KEY),
+    catch: () => new BasketStorageError({ kind: "unavailable" }),
+  })
 
-export function basketToSave(province: string, date: string, comparisonDate: string | null, inputs: Record<string, string>): SavedBasket | null {
+export function basketToSave(
+  province: string,
+  date: string,
+  comparisonDate: string | null,
+  inputs: Record<string, string>,
+): SavedBasket | null {
   const quantities: Record<string, number> = {}
   for (const [id, input] of Object.entries(inputs)) {
     const parsed = parseQuantity(input)

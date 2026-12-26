@@ -13,7 +13,15 @@ type SegmentedControlProps<T extends string> = {
 }
 
 /** One-of-N toggle. Active option is ink, like every other selected control. */
-export function SegmentedControl<T extends string>({ label, options, value, onChange, className, itemClassName, disabled }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  className,
+  itemClassName,
+  disabled,
+}: SegmentedControlProps<T>) {
   return (
     <div role="group" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
       {options.map((option) => {

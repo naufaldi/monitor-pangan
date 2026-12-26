@@ -1,14 +1,31 @@
 import { useEffect, useRef, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Effect } from "effect"
-import { Button, PageHeader, PageShell, SegmentedControl, StatusMessage, StickyToolbar, buttonClass } from "@monitor-pangan/ui"
+import {
+  Button,
+  PageHeader,
+  PageShell,
+  SegmentedControl,
+  StatusMessage,
+  StickyToolbar,
+  buttonClass,
+} from "@monitor-pangan/ui"
 import { CommoditySelect } from "#/components/CommoditySelect.tsx"
 import { LaporanList } from "#/components/LaporanList.tsx"
 import { LaporanMap } from "#/components/LaporanMap.tsx"
 import { LaporanProvince } from "#/components/LaporanProvince.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
 import { fetchReports, loadWindow, WindowCapacityError } from "#/data/laporan-client.ts"
-import { EMPTY_WINDOW_COPY, NO_PIN_COPY, WINDOW_CAPACITY_COPY, WINDOW_CAPACITY_HINT, otherOutlet, outletLabel, type Outlet, type PublicReport } from "#/data/laporan.ts"
+import {
+  EMPTY_WINDOW_COPY,
+  NO_PIN_COPY,
+  WINDOW_CAPACITY_COPY,
+  WINDOW_CAPACITY_HINT,
+  otherOutlet,
+  outletLabel,
+  type Outlet,
+  type PublicReport,
+} from "#/data/laporan.ts"
 import { parseLaporanSearch } from "#/lib/laporan-search.ts"
 import { loadProvinces } from "#/data/geo.ts"
 import { LIST_PAGE_SIZE, mapAndProvinceRows } from "#/lib/laporan.ts"
@@ -154,15 +171,21 @@ function LaporanPage() {
         title="Laporan"
         accent="Warga"
         description="Harga yang dilaporkan warga dan sudah ditinjau moderator. Bukan data PIHPS."
-        actions={<Link to="/lapor" className={buttonClass("primary", false, "inline-flex items-center")}>Lapor harga</Link>}
+        actions={
+          <Link to="/lapor" className={buttonClass("primary", false, "inline-flex items-center")}>
+            Lapor harga
+          </Link>
+        }
       />
       <StickyToolbar>
         <SegmentedControl
           label="Jenis tempat"
-          options={[
-            { value: "pasar", label: outletLabel("pasar") },
-            { value: "ritel", label: outletLabel("ritel") },
-          ] as const}
+          options={
+            [
+              { value: "pasar", label: outletLabel("pasar") },
+              { value: "ritel", label: outletLabel("ritel") },
+            ] as const
+          }
           value={outlet}
           onChange={(next) =>
             void navigate({ search: (prev) => ({ ...prev, outlet: next === "ritel" ? "ritel" : undefined }) })
@@ -204,7 +227,9 @@ function LaporanPage() {
             onProvince={(code) => void navigate({ search: (prev) => ({ ...prev, provinsi: code }) })}
           />
           {windowEmpty ? (
-            <StatusMessage tone="empty" title={EMPTY_WINDOW_COPY}>{NO_PIN_COPY}</StatusMessage>
+            <StatusMessage tone="empty" title={EMPTY_WINDOW_COPY}>
+              {NO_PIN_COPY}
+            </StatusMessage>
           ) : (
             <p className="-mt-2 text-xs text-slate">{NO_PIN_COPY}</p>
           )}
@@ -213,13 +238,23 @@ function LaporanPage() {
               rows={provinceRows}
               commodityId={commodityId}
               provinceCode={search.provinsi ?? null}
-              onProvince={(code) => void navigate({ search: (prev) => ({ ...prev, provinsi: code === "" ? undefined : code }) })}
+              onProvince={(code) =>
+                void navigate({ search: (prev) => ({ ...prev, provinsi: code === "" ? undefined : code }) })
+              }
             />
             <div className="flex min-w-0 flex-col gap-4">
-              <LaporanList rows={listRows} canLoadOlder={more != null && olderStatus === "ready"} onLoadOlder={loadOlder} />
+              <LaporanList
+                rows={listRows}
+                canLoadOlder={more != null && olderStatus === "ready"}
+                onLoadOlder={loadOlder}
+              />
               {olderStatus === "loading" ? <StatusMessage tone="loading" title="Memuat laporan lebih lama…" /> : null}
               {olderStatus === "error" ? (
-                <StatusMessage tone="error" title="Laporan lebih lama tidak bisa dimuat." action={<Button onClick={loadOlder}>Coba lagi</Button>} />
+                <StatusMessage
+                  tone="error"
+                  title="Laporan lebih lama tidak bisa dimuat."
+                  action={<Button onClick={loadOlder}>Coba lagi</Button>}
+                />
               ) : null}
             </div>
           </div>

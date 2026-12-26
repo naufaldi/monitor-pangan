@@ -7,28 +7,35 @@ import { ChartHighlights } from "./ChartHighlights.tsx"
 import { PriceTable, type TableRow } from "./PriceTable.tsx"
 
 function renderPrices(rows: TableRow[], average: number | null): string {
-  return renderToStaticMarkup(createElement(PriceTable, {
-    commodityName: "Beras",
-    date: "2026-10-26",
-    rows,
-    unit: "kg",
-    average,
-    selectedCode: null,
-    onSelect: () => {},
-  }))
+  return renderToStaticMarkup(
+    createElement(PriceTable, {
+      commodityName: "Beras",
+      date: "2026-10-26",
+      rows,
+      unit: "kg",
+      average,
+      selectedCode: null,
+      onSelect: () => {},
+    }),
+  )
 }
 
 function visibleText(html: string): string {
-  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
 it.effect("announces every empty chart highlight as a status with its own explanation", () =>
   Effect.sync(() => {
-    const html = renderToStaticMarkup(createElement(ChartHighlights, {
-      highlights: chartHighlights([]),
-      unit: "kg",
-      resolution: "day",
-    }))
+    const html = renderToStaticMarkup(
+      createElement(ChartHighlights, {
+        highlights: chartHighlights([]),
+        unit: "kg",
+        resolution: "day",
+      }),
+    )
     const cards = html.match(/<article\b[\s\S]*?<\/article>/g) ?? []
     const explanations = [
       "Tidak ada kenaikan di rentang ini.",
@@ -46,14 +53,16 @@ it.effect("announces every empty chart highlight as a status with its own explan
 
 it.effect("keeps observed highlights when only the downward highlight is empty", () =>
   Effect.sync(() => {
-    const html = renderToStaticMarkup(createElement(ChartHighlights, {
-      highlights: chartHighlights([
-        { date: "2026-10-23", price: 10000 },
-        { date: "2026-10-26", price: 11000 },
-      ]),
-      unit: "kg",
-      resolution: "day",
-    }))
+    const html = renderToStaticMarkup(
+      createElement(ChartHighlights, {
+        highlights: chartHighlights([
+          { date: "2026-10-23", price: 10000 },
+          { date: "2026-10-26", price: 11000 },
+        ]),
+        unit: "kg",
+        resolution: "day",
+      }),
+    )
     assert.strictEqual(html.match(/role="status"/g)?.length, 1)
     assert.include(visibleText(html), "Tidak ada penurunan di rentang ini.")
     assert.include(visibleText(html), "▲ +10,0%")
@@ -85,11 +94,14 @@ it.effect("keeps the known province price but omits comparisons without a usable
 
 it.effect("compares provinces with the national mean in Indonesian percentages and no trend glyphs", () =>
   Effect.sync(() => {
-    const table = renderPrices([
-      { regionCode: "11", name: "Aceh", price: 11000 },
-      { regionCode: "12", name: "Sumatera Utara", price: 9000 },
-      { regionCode: "13", name: "Sumatera Barat", price: 10000 },
-    ], 10000)
+    const table = renderPrices(
+      [
+        { regionCode: "11", name: "Aceh", price: 11000 },
+        { regionCode: "12", name: "Sumatera Utara", price: 9000 },
+        { regionCode: "13", name: "Sumatera Barat", price: 10000 },
+      ],
+      10000,
+    )
     const text = visibleText(table)
     assert.include(text, "Aceh Rp 11.000/kg vs nasional +10,0%")
     assert.include(text, "Sumatera Utara Rp 9.000/kg vs nasional -10,0%")
@@ -101,16 +113,18 @@ it.effect("compares provinces with the national mean in Indonesian percentages a
 
 it.effect("uses Indonesian percentages and the same decorative direction glyphs in highlights", () =>
   Effect.sync(() => {
-    const highlights = renderToStaticMarkup(createElement(ChartHighlights, {
-      highlights: chartHighlights([
-        { date: "2026-10-21", price: 10000 },
-        { date: "2026-10-22", price: 11000 },
-        { date: "2026-10-23", price: 9900 },
-        { date: "2026-10-26", price: 9900 },
-      ]),
-      unit: "kg",
-      resolution: "day",
-    }))
+    const highlights = renderToStaticMarkup(
+      createElement(ChartHighlights, {
+        highlights: chartHighlights([
+          { date: "2026-10-21", price: 10000 },
+          { date: "2026-10-22", price: 11000 },
+          { date: "2026-10-23", price: 9900 },
+          { date: "2026-10-26", price: 9900 },
+        ]),
+        unit: "kg",
+        resolution: "day",
+      }),
+    )
     for (const html of [highlights]) {
       const text = visibleText(html)
       assert.include(text, "▲ +10,0%")
@@ -126,15 +140,19 @@ it.effect("uses Indonesian percentages and the same decorative direction glyphs 
 
 it.effect("separates selected-window extremes from the latest observed move", () =>
   Effect.sync(() => {
-    const text = visibleText(renderToStaticMarkup(createElement(ChartHighlights, {
-      highlights: chartHighlights([
-        { date: "2026-10-21", price: 10000 },
-        { date: "2026-10-22", price: 11000 },
-        { date: "2026-10-23", price: 9900 },
-      ]),
-      unit: "kg",
-      resolution: "day",
-    })))
+    const text = visibleText(
+      renderToStaticMarkup(
+        createElement(ChartHighlights, {
+          highlights: chartHighlights([
+            { date: "2026-10-21", price: 10000 },
+            { date: "2026-10-22", price: 11000 },
+            { date: "2026-10-23", price: 9900 },
+          ]),
+          unit: "kg",
+          resolution: "day",
+        }),
+      ),
+    )
     const period = text.indexOf("Dalam rentang dipilih")
     const latest = text.indexOf("Observasi terakhir")
     assert.ok(period >= 0 && latest > period)

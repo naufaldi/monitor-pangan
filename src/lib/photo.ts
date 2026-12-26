@@ -8,11 +8,7 @@ export class PhotoError extends Data.TaggedError("PhotoError")<{
 }> {}
 
 /** Scale so the longer side is at most `maxEdge`. Smaller images stay as they are. */
-export function fittedSize(
-  width: number,
-  height: number,
-  maxEdge = PHOTO_MAX_EDGE,
-): { width: number; height: number } {
+export function fittedSize(width: number, height: number, maxEdge = PHOTO_MAX_EDGE): { width: number; height: number } {
   if (width <= 0 || height <= 0) return { width: 0, height: 0 }
   const edge = Math.max(width, height)
   if (edge <= maxEdge) return { width: Math.round(width), height: Math.round(height) }
@@ -66,17 +62,19 @@ export const downscaleToJpeg = (file: Blob) =>
         context.drawImage(bitmap, 0, 0, size.width, size.height)
         bitmap.close()
         return new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob((blob) => {
-            if (blob == null) reject(new Error("jpeg"))
-            else resolve(blob)
-          }, "image/jpeg", 0.85)
+          canvas.toBlob(
+            (blob) => {
+              if (blob == null) reject(new Error("jpeg"))
+              else resolve(blob)
+            },
+            "image/jpeg",
+            0.85,
+          )
         }).then((blob) => blob.arrayBuffer().then((buffer) => ({ blob, bytes: new Uint8Array(buffer), size })))
       }),
     catch: (cause) => new PhotoError({ message: String(cause) }),
   }).pipe(
     Effect.flatMap((encoded) =>
-      jpegHasExif(encoded.bytes)
-        ? Effect.fail(new PhotoError({ message: "exif" }))
-        : Effect.succeed(encoded.blob),
+      jpegHasExif(encoded.bytes) ? Effect.fail(new PhotoError({ message: "exif" })) : Effect.succeed(encoded.blob),
     ),
   )

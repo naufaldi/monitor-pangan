@@ -1,15 +1,9 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import {
-  chartHighlights,
-  chartStrip,
-  limitedProvinceCopy,
-  realPoints,
-} from "./chart-summary.ts"
+import { chartHighlights, chartStrip, limitedProvinceCopy, realPoints } from "./chart-summary.ts"
 import type { TrendPoint } from "#/data/provider.ts"
 
-const pts = (rows: Array<[string, number]>): TrendPoint[] =>
-  rows.map(([date, price]) => ({ date, price }))
+const pts = (rows: Array<[string, number]>): TrendPoint[] => rows.map(([date, price]) => ({ date, price }))
 
 it.effect("drops non-positive prices instead of treating them as extrema", () =>
   Effect.sync(() => {
@@ -18,10 +12,13 @@ it.effect("drops non-positive prices instead of treating them as extrema", () =>
       ["2026-09-15", 10000],
       ["2026-09-16", 12000],
     ])
-    assert.deepStrictEqual(realPoints(points), pts([
-      ["2026-09-15", 10000],
-      ["2026-09-16", 12000],
-    ]))
+    assert.deepStrictEqual(
+      realPoints(points),
+      pts([
+        ["2026-09-15", 10000],
+        ["2026-09-16", 12000],
+      ]),
+    )
   }),
 )
 
@@ -88,9 +85,6 @@ it.effect("picks biggest up down and last consecutive real-point moves", () =>
 
 it.effect("names a thin province without inventing a zero price", () =>
   Effect.sync(() => {
-    assert.strictEqual(
-      limitedProvinceCopy("Papua"),
-      "Data di Papua masih terbatas",
-    )
+    assert.strictEqual(limitedProvinceCopy("Papua"), "Data di Papua masih terbatas")
   }),
 )

@@ -76,7 +76,11 @@ export function editRupiahInput(previous: string, next: string, caret: number | 
  * the digit across the separator, which is what the reader aimed at. Returns null for anything else so
  * the browser's own edit runs.
  */
-export function deleteDigitAcrossSeparator(text: string, caret: number, direction: "backward" | "forward"): RupiahEdit | null {
+export function deleteDigitAcrossSeparator(
+  text: string,
+  caret: number,
+  direction: "backward" | "forward",
+): RupiahEdit | null {
   if (!isAutoGrouped(text) || !text.includes(".")) return null
   const digitsBefore = digitCount(text.slice(0, caret))
   if (direction === "backward" && text[caret - 1] === "." && digitsBefore > 0) {

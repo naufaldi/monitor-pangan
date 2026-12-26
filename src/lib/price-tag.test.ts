@@ -19,13 +19,23 @@ it.effect("words flat changes as stable and keeps a nonzero amount exact", () =>
 it.effect("dates the window from the first and last observed points, skipping gaps", () =>
   Effect.sync(() => {
     const copy = priceTagCopy(
-      chartStrip(pts([["2026-07-01", 0], ["2026-07-05", 14000], ["2026-08-02", 0], ["2026-09-06", 14200]])),
+      chartStrip(
+        pts([
+          ["2026-07-01", 0],
+          ["2026-07-05", 14000],
+          ["2026-08-02", 0],
+          ["2026-09-06", 14200],
+        ]),
+      ),
       "kg",
       "week",
       "Beras · Nasional",
     )
     assert.strictEqual(copy?.period, "5 Jul – 6 Sep 2026 · 2 rata-rata mingguan")
-    assert.strictEqual(copy?.announcement, "Beras · Nasional: Rp 14.200/kg. Naik Rp 200/kg (+1,4%). 5 Jul – 6 Sep 2026 · 2 rata-rata mingguan")
+    assert.strictEqual(
+      copy?.announcement,
+      "Beras · Nasional: Rp 14.200/kg. Naik Rp 200/kg (+1,4%). 5 Jul – 6 Sep 2026 · 2 rata-rata mingguan",
+    )
     assert.isNull(priceTagCopy(chartStrip(pts([["2026-07-01", 0]])), "kg", "day", "Beras · Nasional"))
   }),
 )

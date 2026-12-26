@@ -14,7 +14,8 @@ export type PasswordHash = {
 }
 
 const fromBase64 = (value: string | undefined): Uint8Array<ArrayBuffer> | null => {
-  if (value == null || value.length === 0 || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null
+  if (value == null || value.length === 0 || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value))
+    return null
   return Uint8Array.from(atob(value), (char) => char.charCodeAt(0))
 }
 
@@ -35,7 +36,13 @@ export const derivePassword = (password: string, salt: Uint8Array<ArrayBuffer>) 
     try: () =>
       crypto.subtle
         .importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
-        .then((key) => crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, HASH_BYTES * 8)),
+        .then((key) =>
+          crypto.subtle.deriveBits(
+            { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS },
+            key,
+            HASH_BYTES * 8,
+          ),
+        ),
     catch: () => new PasswordDeriveError(),
   }).pipe(Effect.map((bits) => new Uint8Array(bits)))
 

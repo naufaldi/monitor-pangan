@@ -38,7 +38,13 @@ export function PageHeader({ title, accent, description, actions, visuallyHidden
     <header className={cn("flex flex-wrap items-end justify-between gap-3", visuallyHidden && "sr-only")}>
       <div className="flex min-w-0 flex-col gap-2">
         <h2 className="font-display text-3xl leading-tight font-normal tracking-tight text-balance wrap-anywhere sm:text-[2.875rem]">
-          {title}{accent && <> <span className="market-accent">{accent}</span></>}
+          {title}
+          {accent && (
+            <>
+              {" "}
+              <span className="market-accent">{accent}</span>
+            </>
+          )}
         </h2>
         {description != null ? <p className="text-sm text-slate">{description}</p> : null}
       </div>
@@ -57,7 +63,9 @@ type SectionHeaderProps = {
 export function SectionHeader({ title, description, className }: SectionHeaderProps) {
   return (
     <div className={cn("min-w-0", className)}>
-      <h2 className="font-display text-xl leading-snug font-normal tracking-tight wrap-anywhere sm:text-2xl">{title}</h2>
+      <h2 className="font-display text-xl leading-snug font-normal tracking-tight wrap-anywhere sm:text-2xl">
+        {title}
+      </h2>
       {description != null ? <p className="text-sm text-slate">{description}</p> : null}
     </div>
   )

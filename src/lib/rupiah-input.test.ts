@@ -30,7 +30,10 @@ it.effect("keeps the caret after the same digit when editing in the middle", () 
     // "1|0.000" delete the 0 after the caret
     assert.deepStrictEqual(editRupiahInput("10.000", "1.000", 1, "deleteContentForward"), { text: "1.000", caret: 1 })
     // "100.0|00" backspace → "10.000", caret stays after the fourth remaining digit
-    assert.deepStrictEqual(editRupiahInput("100.000", "100.00", 5, "deleteContentBackward"), { text: "10.000", caret: 5 })
+    assert.deepStrictEqual(editRupiahInput("100.000", "100.00", 5, "deleteContentBackward"), {
+      text: "10.000",
+      caret: 5,
+    })
   }),
 )
 
@@ -70,7 +73,6 @@ it.effect("a dot the reader typed is theirs: 12.50 stays malformed instead of be
     assert.deepStrictEqual(editRupiahInput("12.50", "1250", 2, "deleteContentBackward"), { text: "1.250", caret: 3 })
   }),
 )
-
 
 it.effect("pasting digits inside a grouped value regroups around them", () =>
   Effect.sync(() => {
