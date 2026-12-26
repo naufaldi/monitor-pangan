@@ -45,6 +45,8 @@ Gunakan Node 24 dan pnpm sesuai `packageManager` pada `package.json`.
 ```sh
 pnpm install
 pnpm dev                                # Vite, http://localhost:3001
+pnpm check:fix                          # format dan perbaikan lint yang aman
+pnpm check                              # cek lint dan format, sama dengan CI
 pnpm typecheck
 pnpm test src/data/health-client.test.ts  # tes dengan target eksplisit
 pnpm build
@@ -125,6 +127,7 @@ personal yang tidak dikelola untuk operasi yang dilarang kebijakan BYOD.
   kontrak harga yang dibaca UI.
 - `packages/ui/`: komponen dan token UI bersama, diimpor dari `@monitor-pangan/ui`.
 - [DESIGN.md](DESIGN.md): panduan pemilihan komponen, varian, dan token UI.
+- [CONTRIBUTING.md](CONTRIBUTING.md): cek lint/format, gaya kode, dan kapan memakai ulang kode.
 - `src/worker/`, `db/schema.sql`: Worker, penyimpanan, dan schema.
 - [CONTEXT.md](CONTEXT.md): istilah domain dan batas makna harga.
 - [DATA_SOURCES.md](DATA_SOURCES.md): asal data, keterbatasan, dan privasi laporan.
