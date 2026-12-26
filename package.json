@@ -17,6 +17,8 @@
     "build": "pnpm generate-routes && vite build && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/stamp-social-html.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "check": "biome ci --error-on-warnings .",
+    "check:fix": "biome check --write .",
     "admin:credential": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/admin-credential.mjs",
     "test": "vitest run",
     "test:fast": "vitest run --maxWorkers=100% --project shared --project isolated",
@@ -54,6 +56,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@effect/vitest": "^0.30.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-cli": "1.168.2",
