@@ -12,7 +12,7 @@ import {
   SubmitResponseSchema,
   type SubmitBody,
 } from "#/data/laporan.ts"
-import { MAX_PAGE_SIZE } from "#/lib/laporan.ts"
+import { LIST_PAGE_SIZE, MAX_PAGE_SIZE } from "#/lib/laporan.ts"
 
 export class LaporanClientError extends Data.TaggedError("LaporanClientError")<{
   readonly status: number
@@ -51,29 +51,54 @@ export const WINDOW_MAX_PAGES = 20
 /** The window holds more reviewed reports than the page bound can fetch. */
 export class WindowCapacityError extends Data.TaggedError("WindowCapacityError") {}
 
-/** Loads one outlet's 30-day window. Succeeds only when pagination completes within the bound. */
+const windowQuery = (outlet: Outlet, commodityId: string | null): LaporanQuery => ({
+  outlet,
+  commodityId,
+  cursor: null,
+  windowOnly: true,
+  limit: MAX_PAGE_SIZE,
+})
+
+const completeWindow = (query: LaporanQuery, first: ReportsPayload, fetcher: typeof fetch) =>
+  Effect.gen(function* () {
+    const rows: PublicReport[] = [...first.rows]
+    let cursor = first.nextCursor
+    for (let page = 1; cursor != null && page < WINDOW_MAX_PAGES; page += 1) {
+      const payload: ReportsPayload = yield* fetchReports({ ...query, cursor }, fetcher)
+      rows.push(...payload.rows)
+      cursor = payload.nextCursor
+    }
+    if (cursor != null) return yield* Effect.fail(new WindowCapacityError())
+    return rows
+  })
+
 export const loadWindow = (outlet: Outlet, commodityId: string | null, fetcher: typeof fetch = fetch) =>
   Effect.gen(function* () {
-    const pages: PublicReport[][] = []
-    let cursor: string | null = null
-    for (let page = 0; page < WINDOW_MAX_PAGES; page += 1) {
-      const payload: ReportsPayload = yield* fetchReports(
-        {
-          outlet,
-          commodityId,
-          cursor,
-          windowOnly: true,
-          limit: MAX_PAGE_SIZE,
-        },
-        fetcher,
+    const query = windowQuery(outlet, commodityId)
+    return yield* completeWindow(query, yield* fetchReports(query, fetcher), fetcher)
+  })
+
+export const loadSelectedWindow = (outlet: Outlet, commodityId: string | null, fetcher: typeof fetch = fetch) =>
+  Effect.gen(function* () {
+    const query = windowQuery(outlet, commodityId)
+    const first = yield* fetchReports(query, fetcher)
+    const boundary = first.listBoundary
+    const rows = completeWindow(query, first, fetcher)
+    if (boundary === undefined) {
+      return yield* Effect.all(
+        { rows, listed: fetchReports({ ...query, limit: LIST_PAGE_SIZE }, fetcher) },
+        { concurrency: 2 },
       )
-      pages.push([...payload.rows])
-      cursor = payload.nextCursor
-      if (cursor == null) return pages.flat()
     }
-    // A live cursor after the last allowed page means more reviewed rows exist.
-    // Returning them as success would present a truncated window as complete.
-    return yield* Effect.fail(new WindowCapacityError())
+    const listed =
+      boundary === null
+        ? first
+        : {
+            rows: first.rows.slice(0, boundary.visible),
+            nextCursor: boundary.cursor,
+            resumeCursor: boundary.cursor,
+          }
+    return { rows: yield* rows, listed }
   })
 
 /** Turnstile site key. Null until the Worker secret is set. */

@@ -1,6 +1,12 @@
 import { assert, it } from "@effect/vitest"
 import { Effect, Either } from "effect"
-import { LaporanClientError, loadWindow, WindowCapacityError, WINDOW_MAX_PAGES } from "./laporan-client.ts"
+import {
+  LaporanClientError,
+  loadSelectedWindow,
+  loadWindow,
+  WindowCapacityError,
+  WINDOW_MAX_PAGES,
+} from "./laporan-client.ts"
 import type { Outlet, PublicReport } from "./laporan.ts"
 import { MAX_PAGE_SIZE } from "#/lib/laporan.ts"
 
@@ -49,6 +55,20 @@ const pager = (total: number, options: { failPage?: number } = {}) => {
 }
 
 const paramsOf = (url: string) => new URL(url, "https://test.local").searchParams
+
+it.effect("only a missing list boundary requests the legacy page; malformed boundaries fail closed", () =>
+  Effect.gen(function* () {
+    const { urls, fetcher } = pager(5, { failPage: 2 })
+    const failure = yield* Effect.flip(loadSelectedWindow("pasar", "beras", fetcher))
+    assert.instanceOf(failure, LaporanClientError)
+    assert.strictEqual(paramsOf(urls[1] ?? "").get("limit"), "20")
+    for (const listBoundary of [null, { visible: 1, cursor: "opaque" }, { visible: 0, cursor: "" }]) {
+      const malformed = () =>
+        Promise.resolve(Response.json({ rows: [], nextCursor: "next", resumeCursor: "next", listBoundary }))
+      assert.instanceOf(yield* Effect.flip(loadSelectedWindow("pasar", null, malformed)), LaporanClientError)
+    }
+  }),
+)
 
 it.effect("a completed window returns every row and stops at the null cursor", () =>
   Effect.gen(function* () {
