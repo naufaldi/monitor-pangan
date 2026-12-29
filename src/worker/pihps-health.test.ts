@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest"
 import { Effect, TestClock } from "effect"
 import { handleRequest, workerLayer, type WorkerEnv } from "./index.ts"
 import { sqliteFixture } from "./sqlite-test.ts"
+import { ensureMigrated, type D1Database } from "./d1-store.ts"
 import { tradingDaysFromThrough } from "../lib/civil-date.ts"
 import { readFile } from "node:fs/promises"
 
@@ -267,19 +268,63 @@ it.effect("keeps health readable under D1's compound SELECT limit", () =>
     const db = yield* fixture
     yield* db.coverage("2026-10-19", "live")
     yield* db.price("2026-10-19", "31", 32000, "telur-ayam")
-    const boundedDb = {
+    const batches: number[] = []
+    const queries: string[] = []
+    const boundedDb: D1Database = {
       ...db.db,
+      batch: (statements) => {
+        batches.push(statements.length)
+        return db.db.batch(statements)
+      },
       prepare: (sql: string) => {
+        queries.push(sql)
         if (sql.split(/\bUNION\s+ALL\b/i).length > 5)
           throw new Error("D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR")
         return db.db.prepare(sql)
       },
     }
+    yield* ensureMigrated(boundedDb)
+    queries.length = 0
     yield* TestClock.setTime("2026-10-19T11:00:00Z")
     const response = yield* request(boundedDb)
+    assert.deepStrictEqual(batches, [13])
+    assert.strictEqual(queries.length, 13)
     assert.strictEqual(response.status, 200)
     const body = yield* json(response)
     assert.strictEqual(body.status, "ok")
     assert.strictEqual(body.latestPricedDate, "2026-10-19")
+  }),
+)
+
+it.effect("never treats incomplete, extra or failed batch results as healthy", () =>
+  Effect.gen(function* () {
+    const db = yield* fixture
+    yield* TestClock.setTime("2026-10-16T11:00:00Z")
+    const captured: unknown[] = []
+    const recording: D1Database = {
+      ...db.db,
+      batch: (statements) =>
+        db.db.batch(statements).then((results) => {
+          if (Array.isArray(results)) captured.push(...results)
+          return results
+        }),
+    }
+    assert.strictEqual((yield* request(recording)).status, 200)
+    for (const results of [
+      captured.slice(0, -1),
+      [...captured, captured[0]],
+      [...captured.slice(0, 2), { success: false, results: [] }, ...captured.slice(3)],
+      [...captured.slice(0, 2), { success: true, results: null }, ...captured.slice(3)],
+      [
+        ...captured.slice(0, 2),
+        { success: true, results: Array(2).fill({ date: "2026-10-16", price: 15000, region_code: "31" }) },
+        ...captured.slice(3),
+      ],
+      [...captured].reverse(),
+    ]) {
+      const response = yield* request({ ...db.db, batch: () => Promise.resolve(results) })
+      assert.strictEqual(response.status, 503)
+      assert.strictEqual((yield* json(response)).status, "unavailable")
+    }
   }),
 )

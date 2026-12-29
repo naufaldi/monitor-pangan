@@ -77,6 +77,12 @@ export class PihpsHealthReadStore extends Context.Tag("PihpsHealthReadStore")<
 
 const readError = (cause: unknown) => new PriceReadError({ message: String(cause) })
 const Price = Schema.Number.pipe(Schema.finite(), Schema.positive())
+const HealthBatch = Schema.Array(
+  Schema.Struct({ success: Schema.Literal(true), results: Schema.Array(Schema.Unknown) }),
+).pipe(
+  Schema.itemsCount(COMMODITIES.length + 3),
+  Schema.filter((batch) => batch.slice(1).every(({ results }) => results.length <= 1)),
+)
 const SnapshotRows = Schema.Array(Schema.Struct({ region_code: RegionCodeSchema, price: Schema.NullOr(Price) })).pipe(
   Schema.filter((rows) => new Set(rows.map((row) => row.region_code)).size === rows.length),
 )
@@ -188,41 +194,47 @@ export const priceReadStoreLayer = (db: D1Database) => {
     }).pipe(Effect.mapError(readError))
   })
   const evidence = Effect.fn("PriceReadStore.healthEvidence")(function* (after: string, through: string) {
-    const coverage = yield* query(
-      "SELECT date, status, checked_at FROM source_days WHERE source_id = 'pihps' AND date > ? AND date <= ? ORDER BY date",
-      [after, through],
-    )
-    // Separate indexed seeks avoid D1's five-term compound SELECT limit and historical scans.
-    const latest = (yield* Effect.forEach(COMMODITIES, (commodity) =>
-      query(
-        `SELECT date, region_code, price FROM prices_daily
+    yield* ensureMigrated(db).pipe(Effect.mapError(readError))
+    const batch = yield* Effect.tryPromise({
+      try: () =>
+        db.batch([
+          db
+            .prepare(
+              "SELECT date, status, checked_at FROM source_days WHERE source_id = 'pihps' AND date > ? AND date <= ? ORDER BY date",
+            )
+            .bind(after, through),
+          // Separate indexed seeks avoid D1's five-term compound SELECT limit and historical scans.
+          ...COMMODITIES.map((commodity) =>
+            db
+              .prepare(`SELECT date, region_code, price FROM prices_daily
       WHERE commodity_id = ? AND source_id = 'pihps' AND level = 'eceran' AND date <= ?
-      AND price IS NOT NULL ORDER BY date DESC LIMIT 1`,
-        [commodity.id, through],
-      ),
-    )).flat()
+      AND price IS NOT NULL ORDER BY date DESC LIMIT 1`)
+              .bind(commodity.id, through),
+          ),
+          // Separate bounded reads retain the last success even after many consecutive failures.
+          // Sort instants, not mixed-precision strings; malformed times surface first and fail decoding.
+          db.prepare(
+            "SELECT started_at, status FROM job_runs WHERE source_id = 'pihps' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1",
+          ),
+          db.prepare(
+            "SELECT started_at, status FROM job_runs WHERE source_id = 'pihps' AND status = 'complete' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1",
+          ),
+        ]),
+      catch: readError,
+    }).pipe(Effect.flatMap(Schema.decodeUnknown(HealthBatch)), Effect.mapError(readError))
+    const latest = batch.slice(1, -2).flatMap((result) => result.results)
     const validatedLatest = yield* Schema.decodeUnknown(
       Schema.Array(Schema.Struct({ date: CivilDateSchema, region_code: RegionCodeSchema, price: Price })),
     )(latest).pipe(Effect.mapError(readError))
-    // Separate bounded reads retain the last success even after many consecutive failures.
-    // Sort instants, not mixed-precision strings; malformed times surface first and fail decoding.
-    const attempts = yield* query(
-      "SELECT started_at, status FROM job_runs WHERE source_id = 'pihps' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1",
-      [],
-    )
-    const successes = yield* query(
-      "SELECT started_at, status FROM job_runs WHERE source_id = 'pihps' AND status = 'complete' ORDER BY COALESCE(julianday(started_at), 1e99) DESC, id DESC LIMIT 1",
-      [],
-    )
     return yield* Schema.decodeUnknown(HealthEvidenceSchema)({
-      coverage,
+      coverage: batch[0].results,
       latestPricedDate:
         validatedLatest
           .map((row) => row.date)
           .sort()
           .at(-1) ?? null,
-      attempts,
-      successes,
+      attempts: batch[batch.length - 2].results,
+      successes: batch[batch.length - 1].results,
     }).pipe(Effect.mapError(readError))
   })
   const jobs = Effect.fn("PriceReadStore.jobs")(function* () {

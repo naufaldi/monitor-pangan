@@ -43,7 +43,11 @@ export const sqliteFixture = Effect.gen(function* () {
   const prepare = (sql: string, values: SQLInputValue[] = []): D1Prepared => ({
     bind: (...bound) => prepare(sql, bound as SQLInputValue[]),
     all: <T>() => Promise.resolve({ results: sqlite.prepare(sql).all(...values) as T[] }),
-    run: () => Promise.resolve({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
+    run: () => {
+      const statement = sqlite.prepare(sql)
+      if (statement.columns().length > 0) return Promise.resolve({ success: true, results: statement.all(...values) })
+      return Promise.resolve({ meta: { changes: Number(statement.run(...values).changes) } })
+    },
   })
   const db: D1Database = {
     prepare,
