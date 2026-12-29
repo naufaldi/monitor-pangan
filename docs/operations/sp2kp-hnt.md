@@ -50,8 +50,10 @@ row and import the day again.
 ## Scheduled refresh (opt-in, disabled by default)
 
 The checked-in Worker trigger is `0 12 * * MON-FRI` in UTC: Monday–Friday
-**12:00 UTC = 19:00 Asia/Jakarta (WIB)**. The same invocation runs PIHPS ingest
-first, then this SP2KP job when `SP2KP_REFRESH_ENABLED` is exactly `"true"`.
+**12:00 UTC = 19:00 Asia/Jakarta (WIB)**. When `SP2KP_REFRESH_ENABLED` is exactly
+`"true"`, the same invocation runs this SP2KP job first, then PIHPS ingest.
+Each upstream request is aborted after 60 seconds so a stall cannot consume the
+15-minute cron wall clock.
 
 - **Default off.** `SP2KP_REFRESH_ENABLED = "false"` in `[vars]` of
   `wrangler.toml`. Absent, `"false"`, `"TRUE"` or any value other than `"true"`
@@ -109,8 +111,9 @@ requires all of:
 - **Disable:** set `SP2KP_REFRESH_ENABLED = "false"` (or remove the var) and
   deploy. The next firing still runs PIHPS, skips SP2KP, and logs
   `sp2kp_refresh_disabled`; an in-flight run may finish. Removing
-  `0 12 * * MON-FRI` from `wrangler.toml` removes the trigger entirely.
-  Disabling does not delete stored observations or revisions.
+  `0 12 * * MON-FRI` from `wrangler.toml` removes the only weekday trigger, so
+  PIHPS ingest also stops. Disable SP2KP only with the flag. Disabling does not
+  delete stored observations or revisions.
 - **Observe:** a PIHPS or SP2KP failure still lets the other job finish, then
   rejects the handler, so Cloudflare Cron Trigger Events marks the invocation
   failed. The SP2KP job is recorded with `source_id='sp2kp-hnt'`,

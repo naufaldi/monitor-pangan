@@ -39,11 +39,13 @@ add no new survey date. The single weekday trigger is not a full-history repair.
 | --- | --- | --- |
 | `0 12 * * MON-FRI` | Monday–Friday 12:00 | Monday–Friday 19:00 |
 
-That one trigger runs PIHPS ingest first, then the opt-in SP2KP HNT refresh in
-the same invocation. SP2KP stays disabled by default by the plain var
-`SP2KP_REFRESH_ENABLED = "false"`; when it is off, PIHPS still runs. A failure
+That one trigger runs the opt-in SP2KP HNT refresh first when
+`SP2KP_REFRESH_ENABLED` is exactly `"true"`, then PIHPS ingest, in the same
+invocation. SP2KP stays disabled by default by the plain var
+`SP2KP_REFRESH_ENABLED = "false"`; when it is off, only PIHPS runs. A failure
 in one job does not skip the other; after both settle, any failure still rejects
-the invocation. SP2KP never writes PIHPS tables; see the [SP2KP HNT runbook](sp2kp-hnt.md).
+the invocation. Each PIHPS and SP2KP HTTP request is aborted after 60 seconds.
+SP2KP never writes PIHPS tables; see the [SP2KP HNT runbook](sp2kp-hnt.md).
 
 The health observation deadline is **19:30 WIB / 12:30 UTC**. Today's unresolved
 survey can be `waiting` before that deadline; it becomes `degraded` at the

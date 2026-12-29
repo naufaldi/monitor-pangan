@@ -17,24 +17,42 @@ const SAVED: Record<number, readonly (readonly [string, number])[]> = {
 }
 
 type FetchMode = {
-  readonly pihps?: "ok" | "fail"
-  readonly sp2kp?: "ok" | "fail"
+  readonly pihps?: "ok" | "fail" | "stall"
+  readonly sp2kp?: "ok" | "fail" | "stall"
 }
+
+const abortError = (signal: AbortSignal | undefined) =>
+  signal?.reason ?? new DOMException("The operation was aborted.", "AbortError")
+
+const stallUntilAbort = (signal: AbortSignal | undefined) =>
+  new Promise<Response>((_, reject) => {
+    if (signal?.aborted) {
+      reject(abortError(signal))
+      return
+    }
+    if (signal == null) {
+      reject(new Error("stalled fetch received no abort signal"))
+      return
+    }
+    signal.addEventListener("abort", () => reject(abortError(signal)), { once: true })
+  })
 
 const fetchFixture = (mode: FetchMode = {}) => {
   const pihps: string[] = []
   const sp2kp: string[] = []
-  const fetcher = (input: RequestInfo | URL) => {
+  const fetcher = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
     if (url.origin === "https://www.bi.go.id" && url.pathname === "/hargapangan/WebSite/TabelHarga/GetGridDataDaerah") {
       pihps.push(url.searchParams.get("province_id") ?? "")
       if (mode.pihps === "fail") return Promise.resolve(new Response("upstream", { status: 500 }))
+      if (mode.pihps === "stall") return stallUntilAbort(init?.signal ?? undefined)
       return Promise.resolve(Response.json({ data: [] }))
     }
     if (url.origin === "https://api-sp2kp.kemendag.go.id" && url.pathname === "/report/api/hnt/history-series") {
       const variant = url.searchParams.get("variant_id") ?? ""
       sp2kp.push(variant)
       if (mode.sp2kp === "fail") return Promise.resolve(new Response("{}", { status: 500 }))
+      if (mode.sp2kp === "stall") return stallUntilAbort(init?.signal ?? undefined)
       const saved = SAVED[Number(variant)] ?? []
       return Promise.resolve(
         Response.json({
@@ -76,11 +94,10 @@ const environment = (db: unknown, enabled?: string) => ({
   ...(enabled === undefined ? {} : { SP2KP_REFRESH_ENABLED: enabled }),
 })
 
-const runScheduled = (env: ReturnType<typeof environment>, scheduledTime = AT_12) =>
+const runScheduled = (env: ReturnType<typeof environment>, scheduledTime = AT_12, fakeTimers = true) =>
   Effect.tryPromise({
     try: () => {
-      const driveTimers = env.SP2KP_REFRESH_ENABLED === "true"
-      if (driveTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+      if (fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
       let pending: Promise<unknown> | undefined
       worker.scheduled({ cron: COMBINED_CRON, scheduledTime }, env as never, {
         waitUntil: (promise) => {
@@ -88,11 +105,11 @@ const runScheduled = (env: ReturnType<typeof environment>, scheduledTime = AT_12
         },
       })
       if (pending == null) {
-        if (driveTimers) vi.useRealTimers()
+        if (fakeTimers) vi.useRealTimers()
         return Promise.reject(new Error("scheduled did not attach waitUntil work"))
       }
       const work = pending
-      if (!driveTimers) return work
+      if (!fakeTimers) return work
       let settled = false
       const settle = () => {
         settled = true
@@ -209,4 +226,37 @@ it.effect("SP2KP stays gated off while PIHPS still runs on the combined trigger"
       )
     }
   }),
+)
+
+it.effect(
+  "a stalled PIHPS request times out, SP2KP still finishes, and the invocation fails",
+  () =>
+    Effect.gen(function* () {
+      const fixture = yield* sqliteFixture
+      const { pihps, sp2kp, fetcher } = fetchFixture({ pihps: "stall" })
+      const env = environment(fixture.db, "true")
+      const outcome = yield* Effect.either(withFetch(fetcher as typeof fetch, runScheduled(env, AT_12, false)))
+      assert.isTrue(Either.isLeft(outcome))
+      assert.ok(pihps.length > 0)
+      assert.strictEqual(sp2kp.length, 5)
+      assert.strictEqual(
+        (
+          fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'sp2kp-hnt'").get() as {
+            status: string
+          }
+        ).status,
+        "complete",
+      )
+      assert.strictEqual(
+        (fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'pihps'").get() as { status: string })
+          .status,
+        "error",
+      )
+      assert.strictEqual(
+        (fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM sp2kp_national_prices").get() as { count: number })
+          .count,
+        5,
+      )
+    }),
+  75_000,
 )

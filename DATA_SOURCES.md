@@ -120,7 +120,8 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
   observation with a different price replaces the stored value and is logged in
   `sp2kp_national_revisions`; older evidence cannot apply.
 - Opt-in scheduled refresh: the Worker declares one cron, `0 12 * * MON-FRI`
-  (12:00 UTC = 19:00 WIB), which runs PIHPS ingest and then this job. The SP2KP
+  (12:00 UTC = 19:00 WIB), which runs this job first when enabled, then PIHPS
+  ingest. The SP2KP
   job is disabled by default by the plain var
   `SP2KP_REFRESH_ENABLED = "false"` in `wrangler.toml`; only the exact value
   `"true"` enables it. When it is off, PIHPS still runs. When enabled, one weekday run makes five sequential keyless

@@ -177,23 +177,22 @@ export const handleSp2kpScheduled = Effect.fn("Worker.sp2kpScheduled")(function*
   return yield* refreshSp2kp(scheduledTime)
 })
 
-/** PIHPS first, then SP2KP: shared Free-plan connection and D1 limits, independent tables. */
+/** SP2KP first when enabled: the lighter job finishes before the heavier PIHPS ingest. */
 export const handleCombinedScheduled = Effect.fn("Worker.combinedScheduled")(function* (
   sp2kpEnabled: boolean,
   scheduledTime?: number,
   cron?: string,
 ) {
-  const pihps = yield* Effect.exit(handleScheduled())
   if (!sp2kpEnabled) {
     if (cron == null || cron === SP2KP_REFRESH_CRON) yield* Effect.logInfo({ event: "sp2kp_refresh_disabled", cron })
-    if (Exit.isFailure(pihps)) return yield* Effect.failCause(pihps.cause)
-    return
+    return yield* handleScheduled()
   }
   const sp2kp = yield* Effect.exit(handleSp2kpScheduled(scheduledTime))
+  const pihps = yield* Effect.exit(handleScheduled())
   if (Exit.isFailure(pihps) && Exit.isFailure(sp2kp))
-    return yield* Effect.failCause(Cause.sequential(pihps.cause, sp2kp.cause))
-  if (Exit.isFailure(pihps)) return yield* Effect.failCause(pihps.cause)
+    return yield* Effect.failCause(Cause.sequential(sp2kp.cause, pihps.cause))
   if (Exit.isFailure(sp2kp)) return yield* Effect.failCause(sp2kp.cause)
+  if (Exit.isFailure(pihps)) return yield* Effect.failCause(pihps.cause)
 })
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
