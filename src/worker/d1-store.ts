@@ -197,10 +197,10 @@ const stampSchemaVersion = (db: D1Database): Promise<void> =>
     .run()
     .then(() => undefined)
 
-const migrate = (db: D1Database): Promise<void> => {
+const migrate = (db: D1Database, probe = readSchemaVersion): Promise<void> => {
   const existing = migrated.get(db)
   if (existing !== undefined) return existing
-  const pending = readSchemaVersion(db)
+  const pending = probe(db)
     .then((version) =>
       version === SCHEMA_VERSION
         ? undefined
@@ -260,14 +260,38 @@ export const FRESH_REVISION_SQL = "SELECT epoch, revision FROM pihps_fresh_state
 export const FRESH_PAYLOAD_SQL =
   "SELECT payload FROM pihps_fresh_state WHERE id = 1 AND revision = ? AND payload_revision = revision AND payload IS NOT NULL"
 const Count = Schema.Number.pipe(Schema.int(), Schema.nonNegative())
-const FreshRevisionRows = Schema.Struct({
-  results: Schema.Tuple(
-    Schema.Struct({
-      epoch: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{32}$/)),
-      revision: Count,
-    }),
-  ),
+const FreshRevision = Schema.Struct({
+  epoch: Schema.String.pipe(Schema.pattern(/^[a-f0-9]{32}$/)),
+  revision: Count,
 })
+const FreshRevisionRows = Schema.Struct({ results: Schema.Tuple(FreshRevision) })
+const decodeCurrent = Schema.decodeUnknownOption(
+  Schema.Struct({
+    results: Schema.Tuple(Schema.Struct({ ...FreshRevision.fields, version: Schema.Literal(SCHEMA_VERSION) })),
+  }),
+)
+
+const readFreshRevision = (db: D1Database) => {
+  let initial: typeof FreshRevisionRows.Type | undefined
+  return migrate(db, () =>
+    Promise.resolve()
+      .then(() =>
+        db
+          .prepare("SELECT version, epoch, revision FROM schema_version JOIN pihps_fresh_state USING (id) WHERE id = 1")
+          .all(),
+      )
+      .then(
+        (out) => {
+          const current = decodeCurrent(out)
+          if (Option.isNone(current)) return readSchemaVersion(db)
+          initial = current.value
+          return SCHEMA_VERSION
+        },
+        () => readSchemaVersion(db),
+      ),
+  ).then<unknown>(() => initial ?? db.prepare(FRESH_REVISION_SQL).all<unknown>())
+}
+
 const FreshReadyRows = Schema.Struct({
   results: Schema.Tuple(
     Schema.Struct({
@@ -430,10 +454,7 @@ export const d1PriceStoreLayer = (db: D1Database, edgeCache: FreshEdgeCache | un
       Effect.mapError(storeError),
     )
 
-  const freshRevision = ensure.pipe(
-    Effect.andThen(() =>
-      Effect.tryPromise({ try: () => db.prepare(FRESH_REVISION_SQL).all<unknown>(), catch: storeError }),
-    ),
+  const freshRevision = Effect.tryPromise({ try: () => readFreshRevision(db), catch: storeError }).pipe(
     Effect.flatMap(Schema.decodeUnknown(FreshRevisionRows)),
     Effect.map(({ results: [row] }) => row),
     Effect.mapError(storeError),

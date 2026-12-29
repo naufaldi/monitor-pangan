@@ -389,6 +389,55 @@ const fakeEdge = () => {
   return { entries, edge, mode }
 }
 
+it.effect("cold, waiting and warm edge readers each probe once and observe their own revision", () =>
+  Effect.gen(function* () {
+    const fixture = yield* sqliteFixture
+    const { edge } = fakeEdge()
+    const read = (db: D1Database) =>
+      Effect.flatMap(PriceStore, (store) => store.freshSince(STATIC_LIVE_THROUGH)).pipe(
+        Effect.provide(d1PriceStoreLayer(db, edge)),
+      )
+    yield* fixture.price("2026-10-19", "11", 15000)
+    yield* read(fixture.db)
+    let observed!: () => void
+    let release!: () => void
+    const started = new Promise<void>((resolve) => {
+      observed = resolve
+    })
+    const resume = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let probes = 0
+    const isolate: D1Database = {
+      ...fixture.db,
+      prepare: (sql) => {
+        const statement = fixture.db.prepare(sql)
+        if (++probes !== 1) return statement
+        return {
+          ...statement,
+          all: <T>() =>
+            statement.all<T>().then((out) => {
+              observed()
+              return resume.then(() => out)
+            }),
+        }
+      },
+    }
+    const leader = yield* Effect.fork(read(isolate))
+    yield* Effect.promise(() => started)
+    yield* fixture.price("2026-10-19", "11", 17000)
+    yield* read(fixture.db)
+    const follower = yield* Effect.fork(read(isolate))
+    yield* Effect.yieldNow()
+    release()
+    assert.strictEqual((yield* Fiber.join(follower)).prices["2026-10-19:beras:11"], 17000)
+    yield* Fiber.join(leader)
+    assert.strictEqual(probes, 2)
+    assert.strictEqual((yield* read(isolate)).prices["2026-10-19:beras:11"], 17000)
+    assert.strictEqual(probes, 3)
+  }),
+)
+
 it.effect("databases never share a cached payload, and the edge cache serves another isolate", () =>
   Effect.gen(function* () {
     const first = yield* sqliteFixture
