@@ -62,7 +62,7 @@ export function pihpsStatusDescription(status: PihpsHealth["status"]): string {
     case "ok":
       return "Semua survei hari kerja sampai hari ini sudah diperiksa."
     case "waiting":
-      return "Survei hari ini belum terbit; pemeriksaan terakhir dijadwalkan 17.15 WIB."
+      return "Survei hari ini belum terbit; pemeriksaan dijadwalkan 19.00 WIB."
     case "degraded":
       return "Ada survei yang belum berhasil diperiksa atau percobaan terakhir gagal."
     case "unavailable":

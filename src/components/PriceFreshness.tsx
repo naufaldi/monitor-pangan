@@ -75,8 +75,8 @@ export function PriceFreshness({ reserveSpace = false }: { reserveSpace?: boolea
         </summary>
         <div className="space-y-1 pb-2">
           <p>
-            Pemeriksaan otomatis dijadwalkan Senin–Jumat pukul 14.15 dan 17.15 WIB. Tidak ada pemeriksaan terjadwal pada
-            akhir pekan.
+            Pemeriksaan otomatis dijadwalkan Senin–Jumat pukul 19.00 WIB. Tidak ada pemeriksaan terjadwal pada akhir
+            pekan.
           </p>
           <p>Tombol periksa memuat ulang harga dan status layanan; tidak menjalankan pengambilan harga dari PIHPS.</p>
           {health != null ? (

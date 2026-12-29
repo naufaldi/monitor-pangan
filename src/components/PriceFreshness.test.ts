@@ -49,7 +49,7 @@ it.effect("does not attribute an unresolved survey to upstream publication and k
 it.effect("explains weekday ingestion, the weekend gap, and the read-only refresh action", () =>
   Effect.sync(() => {
     const html = renderToStaticMarkup(createElement(PriceFreshness))
-    assert.ok(html.includes("Senin–Jumat pukul 14.15 dan 17.15 WIB"))
+    assert.ok(html.includes("Senin–Jumat pukul 19.00 WIB"))
     assert.ok(html.includes("Tidak ada pemeriksaan terjadwal pada akhir pekan"))
     assert.ok(html.includes("memuat ulang harga dan status layanan"))
     assert.ok(html.includes("tidak menjalankan pengambilan harga dari PIHPS"))

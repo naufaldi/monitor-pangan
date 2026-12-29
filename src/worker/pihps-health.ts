@@ -14,7 +14,7 @@ export const pihpsHealthReport = Effect.fn("Pihps.healthReport")(function* () {
   const local = DateTime.setZone(now, JAKARTA)
   const today = DateTime.formatIsoDate(local)
   const parts = DateTime.toParts(local)
-  const beforeDeadline = parts.hours * 60 + parts.minutes < 17 * 60 + 45
+  const beforeDeadline = parts.hours * 60 + parts.minutes < 19 * 60 + 30
   const store = yield* PihpsHealthReadStore
   return yield* store.evidence(STATIC_LIVE_THROUGH, today).pipe(
     Effect.flatMap((evidence) => {

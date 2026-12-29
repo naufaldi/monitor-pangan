@@ -7,15 +7,15 @@ still govern deployment and historical production backfill.
 
 ## Ownership and publication
 
-The existing Worker is the only scheduled PIHPS fetcher: weekdays at 14:15 and
-17:15 WIB (`15 7 * * MON-FRI`, `15 10 * * MON-FRI`). A changed successful day
+The existing Worker is the only scheduled PIHPS fetcher: weekdays at 19:00 WIB
+(`0 12 * * MON-FRI`). A changed successful day
 publishes a canonical D1 snapshot to `pihps_archive_events` in the same transaction
 as the price refresh and source marker. Unchanged observations/references create
 no event, regardless of the attempt timestamp. Failed final transactions create
 no event; confirmed insert-only cells and previously good prices remain intact.
 
-GitHub Actions polls this outbox at proposed 14:45 and 17:45 WIB
-(`45 7 * * MON-FRI`, `45 10 * * MON-FRI`). This is an export schedule, not another
+GitHub Actions polls this outbox at proposed 19:30 WIB
+(`30 12 * * MON-FRI`). This is an export schedule, not another
 PIHPS ingestion scheduler. GitHub scheduling can be delayed. Each run processes
 up to 100 immutable events, 25 per page and 20 MiB total, with 30-second API
 timeouts and at most two transport retries. A bounded run reports its remaining

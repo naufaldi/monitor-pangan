@@ -65,6 +65,9 @@ const fetchFixture = (overrides: FetchOverrides = {}) => {
   const requestedAt: number[] = []
   const fetcher = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input))
+    if (url.origin === "https://www.bi.go.id" && url.pathname === "/hargapangan/WebSite/TabelHarga/GetGridDataDaerah") {
+      return Promise.resolve(Response.json({ data: [] }))
+    }
     requests.push(url)
     requestedAt.push(Date.now())
     if (url.origin !== "https://api-sp2kp.kemendag.go.id" || url.pathname !== "/report/api/hnt/history-series") {
@@ -186,23 +189,8 @@ const sp2kpJobs = (fixture: Fixture) =>
     "SELECT started_at, source_id, status, rows_upserted, note FROM job_runs WHERE source_id = 'sp2kp-hnt' ORDER BY id",
   )
 
-const pihpsSnapshot = (fixture: Fixture) =>
-  Effect.sync(() =>
-    JSON.stringify({
-      tables: [
-        "commodities",
-        "regions",
-        "prices_daily",
-        "source_days",
-        "pihps_fresh_state",
-        "pihps_archive_events",
-      ].map((table) => fixture.sqlite.prepare(`SELECT * FROM ${table}`).all()),
-      jobs: fixture.sqlite.prepare("SELECT * FROM job_runs WHERE source_id = 'pihps' ORDER BY id").all(),
-    }),
-  )
-
 it.effect(
-  "the scheduled SP2KP handler refreshes all five national staples with survey dates and provenance, without touching PIHPS",
+  "the scheduled SP2KP handler refreshes all five national staples with survey dates and provenance, without rewriting PIHPS prices",
   () =>
     Effect.gen(function* () {
       const fixture = yield* sqliteFixture
@@ -215,7 +203,11 @@ it.effect(
           )
           .run("2026-12-14T10:15:00.000Z"),
       )
-      const pihpsBefore = yield* pihpsSnapshot(fixture)
+      const pihpsPricesBefore = yield* Effect.sync(() =>
+        JSON.stringify(
+          fixture.sqlite.prepare("SELECT * FROM prices_daily ORDER BY date, commodity_id, region_code").all(),
+        ),
+      )
       const { requests, requestedAt, fetcher } = fetchFixture()
       const env = environment(fixture.db, "true")
       yield* withFetch(fetcher as typeof fetch, runScheduled(env, AT_12))
@@ -290,7 +282,14 @@ it.effect(
           ["tempe-bungkus", { date: "2026-12-15", price: 14809 }, { date: "2026-12-14", price: 14801 }],
         ],
       )
-      assert.strictEqual(yield* pihpsSnapshot(fixture), pihpsBefore)
+      assert.strictEqual(
+        yield* Effect.sync(() =>
+          JSON.stringify(
+            fixture.sqlite.prepare("SELECT * FROM prices_daily ORDER BY date, commodity_id, region_code").all(),
+          ),
+        ),
+        pihpsPricesBefore,
+      )
     }),
   30000,
 )
@@ -476,30 +475,14 @@ it.effect(
   30000,
 )
 
-it.effect("the SP2KP scheduled job is disabled by default and makes no requests or database access", () =>
+it.effect("the SP2KP scheduled job is disabled by default and makes no SP2KP requests or writes", () =>
   Effect.gen(function* () {
     for (const flag of [undefined, "false", "TRUE"] as const) {
       const fixture = yield* sqliteFixture
-      const state = { calls: 0 }
-      const db = {
-        prepare: (sql: string) => {
-          state.calls++
-          return fixture.db.prepare(sql)
-        },
-        batch: (statements: Parameters<typeof fixture.db.batch>[0]) => {
-          state.calls++
-          return fixture.db.batch(statements)
-        },
-        exec: (sql: string) => {
-          state.calls++
-          return fixture.db.exec(sql)
-        },
-      }
       const { requests, fetcher } = fetchFixture()
-      const env = environment(db, flag)
+      const env = environment(fixture.db, flag)
       yield* withFetch(fetcher as typeof fetch, runScheduled(env, AT_12))
-      assert.strictEqual(requests.length, 0, `fetch called with flag ${String(flag)}`)
-      assert.strictEqual(state.calls, 0, `D1 accessed with flag ${String(flag)}`)
+      assert.strictEqual(requests.length, 0, `SP2KP fetch called with flag ${String(flag)}`)
       assert.strictEqual(
         (yield* rows<{ count: number }>(fixture, "SELECT COUNT(*) AS count FROM sp2kp_national_prices"))[0]?.count,
         0,
@@ -509,8 +492,18 @@ it.effect("the SP2KP scheduled job is disabled by default and makes no requests 
         0,
       )
       assert.strictEqual(
-        (yield* rows<{ count: number }>(fixture, "SELECT COUNT(*) AS count FROM job_runs"))[0]?.count,
+        (yield* rows<{ count: number }>(
+          fixture,
+          "SELECT COUNT(*) AS count FROM job_runs WHERE source_id = 'sp2kp-hnt'",
+        ))[0]?.count,
         0,
+      )
+      assert.ok(
+        ((yield* rows<{ count: number }>(
+          fixture,
+          "SELECT COUNT(*) AS count FROM job_runs WHERE source_id = 'pihps'",
+        ))[0]?.count ?? 0) >= 1,
+        `PIHPS still ran with flag ${String(flag)}`,
       )
     }
   }),
