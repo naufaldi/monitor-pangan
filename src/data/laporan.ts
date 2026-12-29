@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { LIST_PAGE_SIZE, MAX_PAGE_SIZE } from "#/lib/laporan.ts"
 
 export const OUTLETS = ["pasar", "ritel"] as const
 export type Outlet = (typeof OUTLETS)[number]
@@ -33,12 +34,7 @@ export type PublicReport = {
   hasPhoto: boolean
 }
 
-export type ReportsPayload = {
-  rows: readonly PublicReport[]
-  nextCursor: string | null
-  /** Cursor of the last row on this page, used to step past the window. */
-  resumeCursor: string | null
-}
+export type ReportsPayload = typeof ReportsPayloadSchema.Type
 
 export type LaporanQuery = {
   outlet: Outlet
@@ -143,7 +139,26 @@ export const ReportsPayloadSchema = Schema.Struct({
   rows: Schema.Array(PublicReportSchema),
   nextCursor: Schema.NullOr(Schema.String),
   resumeCursor: Schema.NullOr(Schema.String),
-})
+  listBoundary: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        visible: Schema.Int.pipe(Schema.between(0, LIST_PAGE_SIZE)),
+        cursor: Schema.NonEmptyTrimmedString,
+      }),
+    ),
+  ),
+}).pipe(
+  Schema.filter(({ listBoundary, rows, nextCursor, resumeCursor }) => {
+    if (listBoundary === undefined) return true
+    if (listBoundary === null)
+      return nextCursor === null && rows.length <= LIST_PAGE_SIZE && (rows.length === 0 || !!resumeCursor)
+    return (
+      !!resumeCursor &&
+      listBoundary.visible <= rows.length &&
+      rows.length - listBoundary.visible <= MAX_PAGE_SIZE - LIST_PAGE_SIZE
+    )
+  }),
+)
 
 export const REPORT_PRICE_MIN = 100
 export const REPORT_PRICE_MAX = 1_000_000

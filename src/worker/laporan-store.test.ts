@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { DatabaseSync } from "node:sqlite"
 import { DateTime, Duration, Effect, Layer, Runtime, TestClock } from "effect"
 import { assert, it } from "@effect/vitest"
+import { fetchReports, loadSelectedWindow, WindowCapacityError } from "#/data/laporan-client.ts"
 import { adminAuthFromEnv, issueSession } from "./admin-auth.ts"
 import { migrationStatements, type D1Database, type D1Prepared } from "./d1-store.ts"
 import { handleLaporan, laporanHttpError, TurnstileRejected, type LaporanEdge } from "./laporan-http.ts"
@@ -609,6 +610,43 @@ it.effect("the queue is oldest first and names a missing PIHPS hint", () =>
     assert.strictEqual(items[0]?.pihpsPrice, null)
     assert.strictEqual(items[1]?.id, newer)
     assert.strictEqual(items[1]?.pihpsPrice, 14000)
+  }),
+)
+
+it.effect("the selected window replaces the first list request without losing hidden rows' cursors", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T03:00:00.000Z"))
+    const run = Runtime.runPromise(yield* Effect.runtime<never>())
+    for (const total of [0, 20, 21, 100, 101, 2000, 2001]) {
+      const origin = harness(false)
+      const insert = origin.raw.prepare(`INSERT INTO laporan_warga
+        (id, commodity_id, outlet, price, place_code, seen_on, status, evidence, submitted_at)
+        VALUES (?, 'beras', 'ritel', 15000, '1101', '2026-10-08', 'reviewed', ?, '2026-10-08')`)
+      for (let rank = 1; rank <= total; rank++) {
+        insert.run(String(10000 - rank), rank === 20 || (total === 100 && rank === 21) ? null : "none")
+      }
+      const urls: string[] = []
+      const fetcher: typeof fetch = (url) => {
+        urls.push(String(url))
+        return run(origin.call(new Request(new URL(String(url), ADMIN_ORIGIN))))
+      }
+      const selected = loadSelectedWindow("ritel", "beras", fetcher)
+      if (total > 2000) {
+        assert.instanceOf(yield* Effect.flip(selected), WindowCapacityError)
+        assert.strictEqual(urls.length, 20)
+        continue
+      }
+      const { rows, listed } = yield* selected
+      assert.strictEqual(urls.length, Math.max(1, Math.ceil(total / 100)))
+      assert.strictEqual(rows.length, total - Number(total >= 20) - Number(total === 100))
+      const legacy = yield* fetchReports(
+        { outlet: "ritel", commodityId: "beras", cursor: null, windowOnly: true, limit: 20 },
+        fetcher,
+      )
+      assert.deepStrictEqual(listed.rows, legacy.rows)
+      assert.strictEqual(listed.nextCursor, legacy.nextCursor)
+      assert.strictEqual(listed.resumeCursor, legacy.resumeCursor)
+    }
   }),
 )
 

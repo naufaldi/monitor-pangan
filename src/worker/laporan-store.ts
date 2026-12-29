@@ -497,14 +497,21 @@ export const laporanStoreLayer = (db: D1Database, bucket: PhotoBucket) => {
       )
       const page = out.results.slice(0, limit)
       const extra = out.results[limit]
-      const rows = page.flatMap((row) => {
+      const rows: PublicReport[] = []
+      const firstWindow = query.windowOnly && query.cursor == null && limit === MAX_PAGE_SIZE
+      let listBoundary: ReportsPayload["listBoundary"] = null
+      for (const [index, row] of page.entries()) {
         const pub = toPublic(row, nowMs)
-        return pub == null ? [] : [pub]
-      })
+        if (pub != null) rows.push(pub)
+        if (firstWindow && index === LIST_PAGE_SIZE - 1 && page.length > LIST_PAGE_SIZE) {
+          listBoundary = { visible: rows.length, cursor: encodeCursor(row.seen_on, row.id) }
+        }
+      }
       const last = page[page.length - 1]
       const nextCursor = extra != null && last != null ? encodeCursor(last.seen_on, last.id) : null
       const resumeCursor = last != null ? encodeCursor(last.seen_on, last.id) : null
-      return { rows, nextCursor, resumeCursor }
+      const payload = { rows, nextCursor, resumeCursor }
+      return firstWindow ? { ...payload, listBoundary } : payload
     })
 
   const pending = () =>

@@ -15,7 +15,7 @@ import { LaporanList } from "#/components/LaporanList.tsx"
 import { LaporanMap } from "#/components/LaporanMap.tsx"
 import { LaporanProvince } from "#/components/LaporanProvince.tsx"
 import { COMMODITIES } from "#/data/catalog.ts"
-import { fetchReports, loadWindow, WindowCapacityError } from "#/data/laporan-client.ts"
+import { fetchReports, loadSelectedWindow, loadWindow, WindowCapacityError } from "#/data/laporan-client.ts"
 import {
   EMPTY_WINDOW_COPY,
   NO_PIN_COPY,
@@ -71,21 +71,11 @@ function LaporanPage() {
     loadingOlder.current = false
     void Effect.runPromise(
       Effect.gen(function* () {
-        const [selected, other, listed] = yield* Effect.all(
-          [
-            loadWindow(outlet, commodityId),
-            loadWindow(otherOutlet(outlet), commodityId),
-            fetchReports({
-              outlet,
-              commodityId,
-              cursor: null,
-              windowOnly: true,
-              limit: LIST_PAGE_SIZE,
-            }),
-          ],
-          { concurrency: 3 },
+        const [selected, other] = yield* Effect.all(
+          [loadSelectedWindow(outlet, commodityId), loadWindow(otherOutlet(outlet), commodityId)],
+          { concurrency: 2 },
         )
-        return { split: mapAndProvinceRows(selected, other), listed }
+        return { split: mapAndProvinceRows(selected.rows, other), listed: selected.listed }
       }).pipe(
         Effect.match({
           onFailure: (error) => {
