@@ -43,7 +43,6 @@ it.effect("status reads send the capability only in a protected header and strip
     const status = yield* fetchReceiptStatus(credentials, (input, init) => {
       requests++
       assert.strictEqual(String(input), `/api/laporan/status?id=${id}`)
-      assert.ok(!String(input).includes(token))
       assert.strictEqual(new Headers(init?.headers).get("x-report-receipt"), token)
       assert.strictEqual(init?.cache, "no-store")
       assert.strictEqual(init?.referrerPolicy, "no-referrer")

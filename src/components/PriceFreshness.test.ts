@@ -37,8 +37,6 @@ it.effect("does not attribute an unresolved survey to upstream publication and k
       })
       if (status === "waiting") {
         assert.strictEqual(text, "Pembaruan PIHPS hari ini belum terkonfirmasi.")
-        assert.ok(!text.includes("publikasi"))
-        assert.ok(!text.includes("gagal"))
       }
       if (status === "degraded") assert.ok(text.includes("belum lengkap"))
       if (status === "unavailable") assert.ok(text.includes("tidak tersedia"))

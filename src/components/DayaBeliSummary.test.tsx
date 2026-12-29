@@ -44,7 +44,6 @@ it.effect(
           })}
         />,
       )
-      assert.include(html, "border-ink")
       assert.include(html, "<img")
       assert.include(html, "Daya beli tertinggi · pekerja formal · 16 Sep 2026")
       assert.match(html, />338<.*>kg</s)

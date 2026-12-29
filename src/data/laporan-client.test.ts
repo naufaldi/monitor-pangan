@@ -97,10 +97,10 @@ it.effect("an empty window succeeds with no rows in one request", () =>
 
 it.effect("exactly twenty full pages succeed when the final cursor is null", () =>
   Effect.gen(function* () {
-    const { fetcher, urls } = pager(WINDOW_MAX_PAGES * MAX_PAGE_SIZE)
+    const { fetcher, urls } = pager(2000)
     const rows = yield* loadWindow("pasar", null, fetcher)
-    assert.strictEqual(rows.length, WINDOW_MAX_PAGES * MAX_PAGE_SIZE)
-    assert.strictEqual(urls.length, WINDOW_MAX_PAGES)
+    assert.strictEqual(rows.length, 2000)
+    assert.strictEqual(urls.length, 20)
     assert.strictEqual(paramsOf(urls[urls.length - 1]!).get("cursor"), "1900")
   }),
 )

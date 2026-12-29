@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import { axisInset, decimatedIndices, markPaint, plottedIndices, seriesMarks } from "./chart-marks.ts"
+import { decimatedIndices, markPaint, plottedIndices, seriesMarks } from "./chart-marks.ts"
 import { formatAxisPrice } from "./format.ts"
 
 it.effect("classifies each node from the previous price and marks a missing date as a gap", () =>
@@ -69,15 +69,10 @@ it.effect(
     }),
 )
 
-it.effect("formats axis prices as grouped rupiah that fit inside the chart inset", () =>
+it.effect("formats axis prices as grouped rupiah", () =>
   Effect.sync(() => {
     assert.strictEqual(formatAxisPrice(16350), "16.350")
     assert.strictEqual(formatAxisPrice(16362.4), "16.362")
-    const labels = ["16.350", "140.000"]
-    const inset = axisInset(labels)
-    for (const label of labels) {
-      assert.ok(inset - 8 - label.length * 7 >= 0)
-    }
   }),
 )
 

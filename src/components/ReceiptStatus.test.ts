@@ -9,8 +9,9 @@ const render = (state: ReceiptRequestState) =>
 
 it.effect("private receipt UI has honest loading, denial, and recoverable service states", () =>
   Effect.sync(() => {
-    assert.ok(render({ status: "loading" }).includes("Memuat status laporan"))
-    assert.ok(render({ status: "loading" }).includes('aria-busy="true"'))
+    const loading = render({ status: "loading" })
+    assert.include(loading, "Memuat status laporan")
+    assert.include(loading, 'aria-busy="true"')
     assert.ok(render({ status: "denied" }).includes("Nomor laporan saja tidak membuka status"))
     assert.ok(render({ status: "unavailable" }).includes("Coba lagi"))
   }),

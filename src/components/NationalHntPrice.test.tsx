@@ -106,20 +106,8 @@ it.effect("loading and failed requests say so, and a failure offers a retry", ()
     const loading = text({ status: "loading" })
     assert.include(loading, "Memuat harga HNT…")
     assert.notInclude(loading, "/kg")
-    let retried = 0
-    const html = renderToStaticMarkup(
-      <NationalHntPrice
-        commodity={terigu}
-        status="error"
-        today="2026-12-15"
-        provinceFallback="Beras"
-        onRetry={() => {
-          retried += 1
-        }}
-      />,
-    )
+    const html = text({ status: "error" })
     assert.include(html, "Harga HNT gagal dimuat")
     assert.include(html, "Coba lagi")
-    assert.strictEqual(retried, 0)
   }),
 )

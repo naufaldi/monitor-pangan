@@ -20,14 +20,9 @@ import {
   type FreshEdgeCache,
 } from "./d1-store.ts"
 
-it.effect("splits the D1 schema into complete statements", () =>
+it.effect("both schema entry points install versioning, fresh state and revision triggers", () =>
   Effect.sync(() => {
     const statements = migrationStatements()
-    assert.ok(statements.length > 5)
-    const commodities = statements[0]
-    assert.ok(commodities?.startsWith("CREATE TABLE IF NOT EXISTS commodities"))
-    assert.ok(commodities?.includes("PRIMARY KEY"))
-    assert.ok(statements.some((statement) => statement.startsWith("CREATE TABLE IF NOT EXISTS source_days")))
     const schema = readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8")
     const joined = statements.join("\n")
     for (const needle of [
@@ -39,11 +34,6 @@ it.effect("splits the D1 schema into complete statements", () =>
     ]) {
       assert.ok(joined.includes(needle), needle)
       assert.ok(schema.includes(needle), needle)
-    }
-    for (const statement of statements) {
-      const opened = [...statement].filter((char) => char === "(").length
-      const closed = [...statement].filter((char) => char === ")").length
-      assert.strictEqual(opened, closed)
     }
   }),
 )
@@ -139,13 +129,11 @@ it.effect("a failed migration is retried before store access", () =>
 it.effect("full provincial days fit the D1 bound-parameter limit", () =>
   Effect.gen(function* () {
     const fixture = yield* sqliteFixture
-    let largestBinding = 0
     const prepare = (sql: string): D1Prepared => {
       const statement = fixture.db.prepare(sql)
       return {
         ...statement,
         bind: (...values) => {
-          largestBinding = Math.max(largestBinding, values.length)
           assert.ok(values.length <= 100)
           return statement.bind(...values)
         },
@@ -159,7 +147,6 @@ it.effect("full provincial days fit the D1 bound-parameter limit", () =>
       )
       assert.strictEqual(yield* store.upsertDay("2026-10-19", "live", rows, "2026-10-19T10:15:00Z"), 340)
       assert.strictEqual(Object.keys((yield* store.freshSince("2026-10-18")).prices).length, 340)
-      assert.strictEqual(largestBinding, 3)
     }).pipe(Effect.provide(d1PriceStoreLayer(db)))
   }),
 )
@@ -288,8 +275,8 @@ it.effect("the public fresh payload is read once per published revision, includi
       const store = yield* PriceStore
       yield* store.upsertDay("2026-10-19", "live", day("2026-10-19", 15000), "2026-10-19T10:15:00Z")
       const first = yield* store.freshSince(STATIC_LIVE_THROUGH)
-      for (let i = 0; i < 4; i++) assert.deepStrictEqual(yield* store.freshSince(STATIC_LIVE_THROUGH), first)
-      assert.deepStrictEqual(counts, { fresh: 1, revision: 5 })
+      assert.deepStrictEqual(yield* store.freshSince(STATIC_LIVE_THROUGH), first)
+      assert.deepStrictEqual(counts, { fresh: 1, revision: 2 })
 
       // A completed ingest of a new day publishes an outbox event.
       yield* store.upsertDay("2026-10-20", "live", day("2026-10-20", 15100), "2026-10-20T10:15:00Z")

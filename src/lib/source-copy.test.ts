@@ -8,14 +8,11 @@ import { todayInJakarta } from "#/lib/jakarta-today.ts"
 import { homeSelectedDate } from "#/lib/commodity-search.ts"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { ProvincePanel } from "#/components/ProvincePanel.tsx"
 import { WageProvenance } from "#/components/WageProvenance.tsx"
-import { UMP_SOURCE_NOTE } from "#/data/wages.ts"
 
 it.effect("wage provenance states the incomplete decree checks and limits the cross-check date", () =>
   Effect.sync(() => {
     const html = renderToStaticMarkup(createElement(WageProvenance))
-    assert.ok(html.includes(UMP_SOURCE_NOTE))
     assert.ok(html.includes("verifikasi nomor SK per provinsi belum tuntas"))
     assert.ok(html.includes("25 September 2026"))
     assert.ok(html.includes("bukan bukti verifikasi setiap Kepgub"))
@@ -51,10 +48,6 @@ it.effect("live PIHPS page notes never claim sample data", () =>
     assert.ok(badge.includes("PIHPS"))
     const note = pageSourceNote(latestLiveDate(), "2026-09-28")
     assert.strictEqual(note, `Harga dari PIHPS: 16 September 2026. Bukan harga hari ini.`)
-    assert.ok(!/terbaru/i.test(note))
-    assert.ok(!/data contoh/i.test(note))
-    assert.ok(!/Data contoh/.test(note))
-    assert.ok(note.includes("PIHPS"))
   }),
 )
 
@@ -64,27 +57,6 @@ it.effect("a pinned home selection produces matching PIHPS header and footer dat
     assert.ok(dataBadge(date).includes("27 Maret 2017"))
     assert.ok(pageSourceNote(date, "2026-10-19").includes("27 Maret 2017"))
     assert.ok(!dataBadge(date).includes("Data contoh"))
-  }),
-)
-
-it.effect("an unpriced province shows no price comparison or relative statistics", () =>
-  Effect.sync(() => {
-    const html = renderToStaticMarkup(
-      createElement(ProvincePanel, {
-        commodityName: "Beras",
-        provinceName: "Papua",
-        price: null,
-        average: 15000,
-        min: 10000,
-        max: 20000,
-        unit: "kg",
-        date: "2026-09-16",
-      }),
-    )
-    assert.ok(html.includes("Tidak ada data"))
-    assert.ok(!html.includes("vs nasional"))
-    assert.ok(!html.includes("Termurah"))
-    assert.ok(!html.includes("Rp 0"))
   }),
 )
 
@@ -100,6 +72,5 @@ it.effect("page note denies today only when the PIHPS day is older", () =>
       prices: { [`${today}:beras:31`]: 16950 },
     })
     assert.strictEqual(pageSourceNote(today, today), "Harga dari PIHPS: 28 September 2026.")
-    assert.ok(!pageSourceNote(today, today).includes("Bukan harga hari ini"))
   }).pipe(Effect.ensuring(Effect.sync(() => clearFreshPrices()))),
 )

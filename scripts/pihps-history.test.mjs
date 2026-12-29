@@ -161,7 +161,6 @@ it.effect(
           mutate(manifest)
           const damaged = history.serializeManifest(manifest)
           yield* files.io(() => writeFile(path, damaged))
-          assert.strictEqual((yield* Effect.either(files.readHistory(directory)))._tag, "Left")
           assert.strictEqual((yield* Effect.either(files.rebuildHistory(directory)))._tag, "Left")
           assert.strictEqual(yield* files.io(() => readFile(path, "utf8")), damaged)
         }

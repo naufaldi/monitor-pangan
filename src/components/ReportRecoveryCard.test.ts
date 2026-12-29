@@ -26,6 +26,7 @@ it.effect("recovery explains the original may be stored and offers both retry an
     assert.ok(html.includes("Mengubah isian tidak memperbarui laporan itu."))
     assert.ok(html.includes("Kirim ulang laporan"))
     assert.ok(html.includes("Mulai laporan baru"))
+    assert.include(html, "dapat membuat laporan ganda")
     // It shows the original attempt as read-only values, not editable fields.
     assert.ok(html.includes("Beras"))
     assert.ok(html.includes("Rp 16.000/kg"))
@@ -44,11 +45,5 @@ it.effect("recovery surfaces a retry error and disables both actions while pendi
     assert.ok(html.includes("Belum dapat memastikan laporan tersimpan. Coba lagi."))
     assert.ok(html.includes('aria-busy="true"'))
     assert.ok(html.includes("disabled"))
-  }),
-)
-
-it.effect("the new-report hint warns that the previous attempt may already be stored", () =>
-  Effect.sync(() => {
-    assert.ok(render().includes("dapat membuat laporan ganda"))
   }),
 )

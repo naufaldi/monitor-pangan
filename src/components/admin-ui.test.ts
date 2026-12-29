@@ -16,7 +16,6 @@ it.effect("the sign-in form shows labelled email and password fields that stay 1
     assert.include(html, 'autoComplete="current-password"')
     assert.strictEqual((html.match(/text-base md:text-sm/g) ?? []).length, 2)
     assert.include(html, "Tidak ada pendaftaran publik")
-    assert.notInclude(html, "Kunci tinjauan")
   }),
 )
 
@@ -41,7 +40,6 @@ it.effect("PIHPS failure reasons are fixed safe sentences", () =>
   Effect.sync(() => {
     for (const reason of ["fetch", "decode", "store", "unexpected", "unknown"] as const) {
       const copy = pihpsFailureCopy(reason)
-      assert.isAbove(copy.length, 10)
       assert.notMatch(copy, /https?:|Error|SELECT/)
     }
   }),

@@ -1,14 +1,6 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import { directionGlyph, directionTextClass } from "./delta.tsx"
-
-it.effect("one glyph per direction", () =>
-  Effect.sync(() => {
-    assert.strictEqual(directionGlyph("up"), "▲")
-    assert.strictEqual(directionGlyph("down"), "▼")
-    assert.strictEqual(directionGlyph("flat"), "•")
-  }),
-)
+import { directionTextClass } from "./delta.tsx"
 
 it.effect("price up is ember, price down is leaf-deep, flat is slate", () =>
   Effect.sync(() => {

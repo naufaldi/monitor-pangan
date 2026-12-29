@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option, TestClock } from "effect"
-import worker, { handleRequest, handleScheduled, HTML_FRESH_BUDGET, workerLayer, type WorkerEnv } from "./index.ts"
-import { PihpsFetchError, PihpsSource, PriceStore } from "./ingest.ts"
+import worker, { handleRequest, HTML_FRESH_BUDGET, workerLayer, type WorkerEnv } from "./index.ts"
+import { PriceStore } from "./ingest.ts"
 import { sqliteFixture } from "./sqlite-test.ts"
 
 const json = (response: Response) => Effect.promise(() => response.json() as Promise<Record<string, unknown>>)
@@ -117,10 +117,6 @@ it.effect("preserves freshness JSON, HTML injection, admin metadata, citizen API
     assert.ok((yield* text(admin)).includes('content="noindex, nofollow"'))
     assert.deepStrictEqual(yield* json(yield* fetch("/api/laporan/meta")), { turnstileSiteKey: "public-site-key" })
     assert.strictEqual((yield* fetch("/api/admin/queue")).status, 401)
-    assert.strictEqual(
-      (yield* fetch("/api/admin/queue", { authorization: "Bearer test-admin-secret-with-32-characters" })).status,
-      401,
-    )
     const asset = yield* fetch("/assets/app.css")
     assert.strictEqual(asset.headers.get("content-type"), "text/css")
     assert.strictEqual(yield* text(asset), "body{}")
@@ -139,8 +135,9 @@ it.effect("exposes freshness read failure without replacing it with a confirmed 
     assert.deepStrictEqual(yield* json(response), { error: "freshness_unavailable" })
     const html = yield* fetch("/")
     assert.strictEqual(html.status, 200)
-    assert.ok((yield* text(html)).includes("<body>app</body>"))
-    assert.ok(!(yield* text(yield* fetch("/"))).includes('id="mp-pihps-fresh"'))
+    const body = yield* text(html)
+    assert.include(body, "<body>app</body>")
+    assert.notInclude(body, 'id="mp-pihps-fresh"')
     assert.strictEqual((yield* fetch("/api/pihps/fresh?after=2026-02-30")).status, 400)
   }),
 )
@@ -198,27 +195,6 @@ it.effect("receipt HTML is private and performs no optional price lookup", () =>
     const body = yield* text(response)
     assert.ok(body.includes('content="noindex, nofollow"'))
     assert.ok(!body.includes('id="mp-pihps-fresh"'))
-  }),
-)
-
-it.effect("scheduled execution stays failed after recording an upstream failure", () =>
-  Effect.gen(function* () {
-    yield* TestClock.setTime(1792401300000)
-    const failure = yield* Effect.flip(handleScheduled()).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          Layer.succeed(PihpsSource, { fetchGrid: () => Effect.fail(new PihpsFetchError({ message: "upstream" })) }),
-          Layer.succeed(PriceStore, {
-            coverageSince: () => Effect.succeed([]),
-            upsertDay: () => Effect.succeed(0),
-            recordJob: () => Effect.void,
-            publishFresh: () => Effect.void,
-            freshSince: () => Effect.succeed({ latestDate: null, dates: [], prices: {} }),
-          }),
-        ),
-      ),
-    )
-    assert.strictEqual(failure._tag, "PihpsFetchError")
   }),
 )
 

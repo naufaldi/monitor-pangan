@@ -17,25 +17,9 @@ const SAVED: Record<number, readonly (readonly [string, number])[]> = {
 }
 
 type FetchMode = {
-  readonly pihps?: "ok" | "fail" | "stall"
-  readonly sp2kp?: "ok" | "fail" | "stall"
+  readonly pihps?: "ok" | "fail" | ((signal: AbortSignal | undefined) => Promise<Response>)
+  readonly sp2kp?: "ok" | "fail"
 }
-
-const abortError = (signal: AbortSignal | undefined) =>
-  signal?.reason ?? new DOMException("The operation was aborted.", "AbortError")
-
-const stallUntilAbort = (signal: AbortSignal | undefined) =>
-  new Promise<Response>((_, reject) => {
-    if (signal?.aborted) {
-      reject(abortError(signal))
-      return
-    }
-    if (signal == null) {
-      reject(new Error("stalled fetch received no abort signal"))
-      return
-    }
-    signal.addEventListener("abort", () => reject(abortError(signal)), { once: true })
-  })
 
 const fetchFixture = (mode: FetchMode = {}) => {
   const pihps: string[] = []
@@ -45,14 +29,13 @@ const fetchFixture = (mode: FetchMode = {}) => {
     if (url.origin === "https://www.bi.go.id" && url.pathname === "/hargapangan/WebSite/TabelHarga/GetGridDataDaerah") {
       pihps.push(url.searchParams.get("province_id") ?? "")
       if (mode.pihps === "fail") return Promise.resolve(new Response("upstream", { status: 500 }))
-      if (mode.pihps === "stall") return stallUntilAbort(init?.signal ?? undefined)
+      if (typeof mode.pihps === "function") return mode.pihps(init?.signal ?? undefined)
       return Promise.resolve(Response.json({ data: [] }))
     }
     if (url.origin === "https://api-sp2kp.kemendag.go.id" && url.pathname === "/report/api/hnt/history-series") {
       const variant = url.searchParams.get("variant_id") ?? ""
       sp2kp.push(variant)
       if (mode.sp2kp === "fail") return Promise.resolve(new Response("{}", { status: 500 }))
-      if (mode.sp2kp === "stall") return stallUntilAbort(init?.signal ?? undefined)
       const saved = SAVED[Number(variant)] ?? []
       return Promise.resolve(
         Response.json({
@@ -94,32 +77,30 @@ const environment = (db: unknown, enabled?: string) => ({
   ...(enabled === undefined ? {} : { SP2KP_REFRESH_ENABLED: enabled }),
 })
 
-const runScheduled = (env: ReturnType<typeof environment>, scheduledTime = AT_12, fakeTimers = true) =>
+const runScheduled = (env: ReturnType<typeof environment>) =>
   Effect.tryPromise({
     try: () => {
-      if (fakeTimers) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
       let pending: Promise<unknown> | undefined
-      worker.scheduled({ cron: COMBINED_CRON, scheduledTime }, env as never, {
+      worker.scheduled({ cron: COMBINED_CRON, scheduledTime: AT_12 }, env as never, {
         waitUntil: (promise) => {
           pending = promise
         },
       })
       if (pending == null) {
-        if (fakeTimers) vi.useRealTimers()
         return Promise.reject(new Error("scheduled did not attach waitUntil work"))
       }
       const work = pending
-      if (!fakeTimers) return work
       let settled = false
       const settle = () => {
         settled = true
       }
       work.then(settle, settle)
       const drive = (): Promise<unknown> => (settled ? work : vi.advanceTimersToNextTimerAsync().then(drive))
-      return drive().finally(() => vi.useRealTimers())
+      return drive()
     },
     catch: (cause) => cause,
-  })
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.useRealTimers())))
 
 const jobCount = (fixture: { sqlite: { prepare: (sql: string) => { get: () => unknown } } }, source: string) =>
   (
@@ -131,9 +112,13 @@ const jobCount = (fixture: { sqlite: { prepare: (sql: string) => { get: () => un
 it.effect("wrangler declares only the combined weekday cron", () =>
   Effect.gen(function* () {
     const toml = yield* Effect.promise(() => readFile(new URL("../../wrangler.toml", import.meta.url), "utf8"))
-    assert.ok(toml.includes('crons = ["0 12 * * MON-FRI"]'))
-    assert.ok(!toml.includes("15 7 * * MON-FRI"))
-    assert.ok(!toml.includes("15 10 * * MON-FRI"))
+    assert.deepStrictEqual(
+      toml
+        .split("\n")
+        .filter((line) => /^\s*crons\s*=/.test(line))
+        .map((line) => line.trim()),
+      ['crons = ["0 12 * * MON-FRI"]'],
+    )
   }),
 )
 
@@ -220,6 +205,11 @@ it.effect("SP2KP stays gated off while PIHPS still runs on the combined trigger"
       assert.strictEqual(jobCount(fixture, "pihps"), 1)
       assert.strictEqual(jobCount(fixture, "sp2kp-hnt"), 0)
       assert.strictEqual(
+        (fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM sp2kp_national_revisions").get() as { count: number })
+          .count,
+        0,
+      )
+      assert.strictEqual(
         (fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM sp2kp_national_prices").get() as { count: number })
           .count,
         0,
@@ -228,35 +218,60 @@ it.effect("SP2KP stays gated off while PIHPS still runs on the combined trigger"
   }),
 )
 
-it.effect(
-  "a stalled PIHPS request times out, SP2KP still finishes, and the invocation fails",
-  () =>
-    Effect.gen(function* () {
-      const fixture = yield* sqliteFixture
-      const { pihps, sp2kp, fetcher } = fetchFixture({ pihps: "stall" })
-      const env = environment(fixture.db, "true")
-      const outcome = yield* Effect.either(withFetch(fetcher as typeof fetch, runScheduled(env, AT_12, false)))
-      assert.isTrue(Either.isLeft(outcome))
-      assert.ok(pihps.length > 0)
-      assert.strictEqual(sp2kp.length, 5)
-      assert.strictEqual(
-        (
-          fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'sp2kp-hnt'").get() as {
-            status: string
+it.effect("a stalled PIHPS request times out, SP2KP still finishes, and the invocation fails", () =>
+  Effect.gen(function* () {
+    const fixture = yield* sqliteFixture
+    const budgets = new Map<AbortSignal, number>()
+    const abortedAfter: number[] = []
+    const { pihps, sp2kp, fetcher } = fetchFixture({
+      pihps: (signal) =>
+        new Promise<Response>((_, reject) => {
+          if (!signal || signal.aborted) {
+            reject(new Error("expected a live timeout signal"))
+            return
           }
-        ).status,
-        "complete",
-      )
-      assert.strictEqual(
-        (fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'pihps'").get() as { status: string })
-          .status,
-        "error",
-      )
-      assert.strictEqual(
-        (fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM sp2kp_national_prices").get() as { count: number })
-          .count,
-        5,
-      )
-    }),
-  75_000,
+          signal.addEventListener(
+            "abort",
+            () => {
+              const budget = budgets.get(signal)
+              if (budget !== undefined) abortedAfter.push(budget)
+              reject(signal.reason)
+            },
+            { once: true },
+          )
+        }),
+    })
+    const env = environment(fixture.db, "true")
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController()
+      budgets.set(controller.signal, ms)
+      setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms)
+      return controller.signal
+    })
+    const outcome = yield* withFetch(fetcher as typeof fetch, runScheduled(env)).pipe(
+      Effect.ensuring(Effect.sync(() => timeout.mockRestore())),
+      Effect.either,
+    )
+    assert.isTrue(Either.isLeft(outcome))
+    assert.ok(pihps.length > 0)
+    assert.include(abortedAfter, 60_000)
+    assert.strictEqual(sp2kp.length, 5)
+    assert.strictEqual(
+      (
+        fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'sp2kp-hnt'").get() as {
+          status: string
+        }
+      ).status,
+      "complete",
+    )
+    assert.strictEqual(
+      (fixture.sqlite.prepare("SELECT status FROM job_runs WHERE source_id = 'pihps'").get() as { status: string })
+        .status,
+      "error",
+    )
+    assert.strictEqual(
+      (fixture.sqlite.prepare("SELECT COUNT(*) AS count FROM sp2kp_national_prices").get() as { count: number }).count,
+      5,
+    )
+  }),
 )

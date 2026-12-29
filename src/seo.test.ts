@@ -28,19 +28,21 @@ it.effect("keeps static browser metadata aligned with the canvas token", () =>
 it.effect("route copy is Indonesian, unique, and safe to stamp into HTML", () =>
   Effect.sync(() => {
     const titles = new Set<string>()
+    const copy = [OG_IMAGE_ALT, SITE_DESCRIPTION]
     for (const id of IDS) {
       const route = ROUTE_SEO[id]
       titles.add(route.title)
       assert.ok(route.title.length <= 60)
       assert.ok(route.description.length >= 70 && route.description.length <= 160)
-      for (const value of [route.title, route.description, route.keywords, OG_IMAGE_ALT, SITE_DESCRIPTION]) {
-        assert.strictEqual(value.includes("Data contoh"), false)
-        assert.strictEqual(value.toLowerCase().includes("data resmi"), false)
-        assert.strictEqual(/["<>&]/.test(value), false)
-      }
+      copy.push(route.title, route.description, route.keywords)
       if (SNAPSHOT_META.pricesLive) {
         assert.ok(route.description.includes("PIHPS"))
       }
+    }
+    for (const value of copy) {
+      assert.strictEqual(value.includes("Data contoh"), false)
+      assert.strictEqual(value.toLowerCase().includes("data resmi"), false)
+      assert.strictEqual(/["<>&]/.test(value), false)
     }
     assert.strictEqual(titles.size, IDS.length)
   }),
@@ -50,19 +52,16 @@ it.effect("social URLs are absolute and canonical URLs drop the commodity query"
   Effect.sync(() => {
     assert.strictEqual(absoluteUrl("/"), `${SITE_ORIGIN}/`)
     assert.strictEqual(absoluteUrl("/tren"), `${SITE_ORIGIN}/tren`)
-    assert.strictEqual(absoluteUrl("/provinsi"), `${SITE_ORIGIN}/provinsi`)
-    assert.strictEqual(absoluteUrl("/daya-beli"), `${SITE_ORIGIN}/daya-beli`)
-    assert.strictEqual(absoluteUrl("/laporan"), `${SITE_ORIGIN}/laporan`)
-    assert.strictEqual(absoluteUrl("/lapor"), `${SITE_ORIGIN}/lapor`)
     for (const id of IDS) {
-      const image = seoMeta(id).find((tag) => "property" in tag && tag.property === "og:image")
+      const meta = seoMeta(id)
+      const image = meta.find((tag) => "property" in tag && tag.property === "og:image")
       assert.ok(image && "content" in image)
       assert.strictEqual(image.content, `${SITE_ORIGIN}/og.png`)
       const canonical = seoLinks(id)[0]
       assert.strictEqual(canonical.rel, "canonical")
       assert.strictEqual(canonical.href.includes("komoditas"), false)
       assert.strictEqual(canonical.href.startsWith(`${SITE_ORIGIN}/`), true)
-      const verification = seoMeta(id).find((tag) => "name" in tag && tag.name === "google-site-verification")
+      const verification = meta.find((tag) => "name" in tag && tag.name === "google-site-verification")
       if (SEARCH_CONSOLE_VERIFICATION.length > 0) {
         assert.ok(verification && "content" in verification)
         assert.strictEqual(verification.content, SEARCH_CONSOLE_VERIFICATION)
@@ -70,7 +69,7 @@ it.effect("social URLs are absolute and canonical URLs drop the commodity query"
         assert.strictEqual(verification, undefined)
       }
       assert.strictEqual(
-        seoMeta(id).some((tag) => "name" in tag && tag.name === "twitter:site"),
+        meta.some((tag) => "name" in tag && tag.name === "twitter:site"),
         false,
       )
     }
