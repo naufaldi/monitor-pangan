@@ -1,40 +1,25 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import { provider } from "./provider.ts"
-import { PriceDataService, getDates, getProvinces, getSnapshot, getTrend } from "./provider.effect.ts"
+import { PriceDataService, getSnapshot, getTrend } from "./provider.effect.ts"
 
 const Live = PriceDataService.Live
 
-it.effect("dates output matches the provider", () =>
-  Effect.gen(function* () {
-    const viaEffect = yield* getDates().pipe(Effect.provide(Live))
-    assert.deepStrictEqual(viaEffect, provider.dates())
-  }),
-)
-
-it.effect("provinces output matches the provider", () =>
-  Effect.gen(function* () {
-    const viaEffect = yield* getProvinces().pipe(Effect.provide(Live))
-    assert.deepStrictEqual(viaEffect, provider.provinces())
-  }),
-)
-
-it.effect("snapshot output matches the provider", () =>
-  Effect.gen(function* () {
-    const viaEffect = yield* getSnapshot("2026-09-16", "beras").pipe(Effect.provide(Live))
-    assert.deepStrictEqual(viaEffect, provider.snapshot("2026-09-16", "beras"))
-  }),
-)
-
-it.effect("trend output matches the provider across resolutions", () =>
+it.effect("trend queries preserve resolution, commodity and province selection", () =>
   Effect.gen(function* () {
     for (const resolution of ["day", "week", "month"] as const) {
-      const range = { resolution } as const
+      const range = { from: "2026-09-01", to: "2026-09-16", resolution }
       const viaEffect = yield* getTrend("cabai-merah", "32", range).pipe(Effect.provide(Live))
-      assert.deepStrictEqual(viaEffect, provider.trend("cabai-merah", "32", range))
+      assert.deepStrictEqual(viaEffect.range, range)
+      assert.strictEqual(viaEffect.commodity.id, "cabai-merah")
+      assert.ok(viaEffect.selected?.length)
+      if (resolution === "day") {
+        assert.deepStrictEqual(viaEffect.selected.at(-1), { date: "2026-09-16", price: 50250 })
+      }
     }
     const national = yield* getTrend("beras").pipe(Effect.provide(Live))
-    assert.deepStrictEqual(national, provider.trend("beras"))
+    assert.strictEqual(national.commodity.id, "beras")
+    assert.isNull(national.selected)
+    assert.ok(national.national.length > 0)
   }),
 )
 

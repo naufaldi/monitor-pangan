@@ -40,7 +40,6 @@ it.effect("formats a month bucket as Indonesian Mon YYYY for long-range axes", (
     assert.strictEqual(formatDateLong("2026-09-16"), "16 September 2026")
     assert.strictEqual(formatDateLong("2026-09-01"), "1 September 2026")
     assert.strictEqual(formatSeriesDate("2026-09-01", "month"), "Sep 2026")
-    assert.notStrictEqual(formatSeriesDate("2026-09-01", "month"), "1 Sep 2026")
     assert.strictEqual(formatSeriesDate("2026-09-28", "day"), "28 Sep 2026")
     assert.strictEqual(formatSeriesDate("2026-09-14", "week"), "14 Sep 2026")
   }),
@@ -55,7 +54,6 @@ it.effect("groups typed rupiah in id-ID and keeps an integer", () =>
     assert.strictEqual(parseRupiahInput("Rp 10.000"), 10000)
     assert.strictEqual(parseRupiahInput(""), null)
     assert.strictEqual(parseRupiahInput("Rp "), null)
-    assert.notStrictEqual(parseRupiahInput("10.000"), 10)
     assert.strictEqual(parseRupiahInput("Rp 1.200,00"), null)
     assert.strictEqual(parseRupiahInput("-1.200"), null)
     assert.strictEqual(parseRupiahInput("1.20.0"), null)

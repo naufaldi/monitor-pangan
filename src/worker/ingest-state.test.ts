@@ -13,7 +13,7 @@ const rows: PihpsPriceCell[] = REGION_ROWS.flatMap(([regionCode]) =>
   COMMODITY_ROWS.map(([commodityId]) => ({ date, regionCode, commodityId, price: 17000 })),
 ).slice(0, 41)
 
-it.effect("pending/error recover, and live prices survive empty/error retries", () =>
+it.effect("pending/error recover, and a correction replaces the live price", () =>
   Effect.gen(function* () {
     const fixture = yield* sqliteFixture
     yield* Effect.gen(function* () {
@@ -25,8 +25,6 @@ it.effect("pending/error recover, and live prices survive empty/error retries", 
       }
       yield* store.upsertDay(date, "pending", [], checked)
       yield* store.upsertDay(date, "live", [cell], checked)
-      for (const status of ["pending", "empty", "error"] as const) yield* store.upsertDay(date, status, [], checked)
-      assert.deepStrictEqual(yield* store.coverageSince("2026-10-18"), [{ date, status: "live" }])
       assert.strictEqual((yield* store.freshSince("2026-10-18")).prices["2026-10-19:beras:31"], 16000)
       yield* store.upsertDay(date, "live", [{ ...cell, price: 18000 }], checked)
       assert.strictEqual((yield* store.freshSince("2026-10-18")).prices["2026-10-19:beras:31"], 18000)

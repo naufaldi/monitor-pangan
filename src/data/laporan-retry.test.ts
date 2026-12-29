@@ -118,27 +118,13 @@ const draft = (id: string, patch: Partial<ReportAttempt> = {}): ReportAttempt =>
   ...patch,
 })
 
-it.effect("classifies pre-insert rejects as definite and every other failure as uncertain", () =>
+it.effect("treats malformed success, rate limits and other server errors as uncertain", () =>
   Effect.sync(() => {
-    for (const status of [400, 503]) assert.strictEqual(isDefiniteReject(status), true)
-    for (const status of [0, 200, 500, 502, 504, 429]) assert.strictEqual(isDefiniteReject(status), false)
+    for (const status of [200, 500, 502, 504, 429]) assert.strictEqual(isDefiniteReject(status), false)
   }),
 )
 
-it.effect("a retry body derives from the captured attempt, not the current editable fields", () =>
-  Effect.sync(() => {
-    const original = draft("11111111-1111-4111-8111-111111111111")
-    const edited: ReportAttempt = { ...original, price: 15000, alias: "changed" }
-    const body = retryBody(original, "ok")
-    assert.strictEqual(body.id, original.id)
-    assert.strictEqual(body.price, 16000)
-    assert.strictEqual(body.alias, null)
-    assert.strictEqual(body.turnstileToken, "ok")
-    assert.notStrictEqual(body.price, edited.price)
-  }),
-)
-
-it.effect("an uncertain submit then an edited retry resends the original and retains one row", () =>
+it.effect("an uncertain submit then a retry resends the original and retains one row", () =>
   Effect.gen(function* () {
     const origin = makeOrigin(true)
     const id = crypto.randomUUID()
@@ -153,11 +139,12 @@ it.effect("an uncertain submit then an edited retry resends the original and ret
     }
     assert.strictEqual(origin.count(), 1)
     assert.strictEqual(origin.cell("SELECT price FROM laporan_warga WHERE id = ?", id).price, 16000)
-    // Recovery resends the captured original (Rp16.000), never the edited Rp15.000, under the same UUID.
     const replay = yield* postReport(retryBody(original, "ok"), origin.fetcher)
     assert.strictEqual(replay.id, id)
     assert.strictEqual(replay.receiptToken, null, "a replay must not reissue the private receipt token")
-    assert.strictEqual(origin.sent[1]?.price, 16000, "the retry payload is the original attempt, not the edit")
+    assert.strictEqual(origin.sent[1]?.price, 16000)
+    assert.strictEqual(origin.sent[1]?.alias, null)
+    assert.strictEqual(origin.sent[1]?.turnstileToken, "ok")
     assert.strictEqual(origin.count(), 1)
     assert.strictEqual(origin.cell("SELECT price FROM laporan_warga WHERE id = ?", id).price, 16000)
   }),

@@ -64,7 +64,9 @@ it.effect("separates coverage failures from server, JSON and network errors", ()
 it.effect("validates the outgoing query and uses the snapshot API contract", () =>
   Effect.gen(function* () {
     let url = ""
+    let calls = 0
     const fetcher: typeof fetch = (input) => {
+      calls++
       url = String(input)
       return Promise.resolve(Response.json(emptySnapshot))
     }
@@ -72,6 +74,7 @@ it.effect("validates the outgoing query and uses the snapshot API contract", () 
     assert.strictEqual(url, "/api/snapshot?date=2017-03-27&commodity=beras")
     const invalid = yield* Effect.either(fetchSnapshot("2017-02-30", "beras", fetcher))
     assert.ok(Either.isLeft(invalid))
+    assert.strictEqual(calls, 1)
   }),
 )
 

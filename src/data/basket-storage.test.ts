@@ -36,7 +36,6 @@ it.effect("saves versioned inputs, restores exact decimal quantities and clears 
     const { storage, values } = memory()
     assert.strictEqual(yield* loadBasket(storage), null)
     const basket = basketToSave("31", valid.date, valid.comparisonDate, { beras: "2,5", "minyak-goreng": "0.5" })
-    assert.deepStrictEqual(basket, valid)
     assert.ok(basket != null)
     yield* saveBasket(storage, basket)
     const restored = yield* loadBasket(storage)

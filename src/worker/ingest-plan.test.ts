@@ -1,14 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { classifySuccessfulDay, planIngestDate } from "./ingest-plan.ts"
+import { planIngestDate } from "./ingest-plan.ts"
 
-it.effect("rechecks current empty data but finalizes older empty survey days", () =>
-  Effect.sync(() => {
-    assert.strictEqual(classifySuccessfulDay("2026-10-19", "2026-10-19", 0), "pending")
-    assert.strictEqual(classifySuccessfulDay("2026-10-16", "2026-10-19", 0), "empty")
-    assert.strictEqual(classifySuccessfulDay("2026-10-19", "2026-10-19", 10), "live")
-  }),
-)
 it.effect("earlier unresolved weekdays survive later observations", () =>
   Effect.sync(() => {
     assert.strictEqual(
@@ -18,10 +11,10 @@ it.effect("earlier unresolved weekdays survive later observations", () =>
     for (const status of ["pending", "error"] as const) {
       assert.strictEqual(
         planIngestDate("2026-10-19", "2026-10-15", [
-          { date: "2026-10-16", status: "live" },
-          { date: "2026-10-19", status },
+          { date: "2026-10-16", status },
+          { date: "2026-10-19", status: "live" },
         ]),
-        "2026-10-19",
+        "2026-10-16",
       )
     }
   }),

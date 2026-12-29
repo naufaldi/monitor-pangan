@@ -61,7 +61,7 @@ for (const query of [
     "limit=",
     "cursor=2024-02-28",
     "cursor=2024-03-02",
-    "cursor=garbage",
+    "cursor=2024-02-30",
     "from=2024-03-02",
   ].map((extra) => `/api/trend?commodity=beras&from=2024-02-29&to=2024-03-01&${extra}`),
 ])

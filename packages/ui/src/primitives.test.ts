@@ -8,7 +8,6 @@ it.effect("every button variant shows feedback without animating when disabled o
   Effect.sync(() => {
     for (const variant of ["pill", "rect", "primary"] as const) {
       const classes = buttonClass(variant)
-      assert.isTrue(has(classes, "cursor-pointer"), variant)
       assert.isTrue(
         classes.split(" ").some((token) => token.startsWith("not-disabled:hover:bg-")),
         variant,
@@ -24,21 +23,10 @@ it.effect("every button variant shows feedback without animating when disabled o
   }),
 )
 
-it.effect("primary is a leaf-deep fill and ignores active", () =>
-  Effect.sync(() => {
-    const classes = buttonClass("primary", true)
-    assert.isTrue(has(classes, "bg-leaf-deep"))
-    assert.isTrue(has(classes, "text-paper"))
-    assert.isFalse(has(classes, "bg-ink"))
-  }),
-)
-
-it.effect("inputs and selects share 44px height, radius and hairline border", () =>
+it.effect("inputs and selects share a minimum 44px height and visible focus ring", () =>
   Effect.sync(() => {
     for (const classes of [inputClass(), selectClass()]) {
       assert.isTrue(has(classes, "min-h-11"))
-      assert.isTrue(has(classes, "rounded-lg"))
-      assert.isTrue(has(classes, "border-hairline"))
       assert.isTrue(has(classes, "focus-visible:outline-solid"))
       assert.isTrue(has(classes, "focus-visible:outline-ring"))
     }

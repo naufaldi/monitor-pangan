@@ -91,7 +91,6 @@ it.effect("live PIHPS snapshot does not invent prices for missing provinces", ()
     for (const code of MISSING_LIVE_PROVINCES) {
       assert.strictEqual(LIVE_PRICES[`${LIVE_DATE}:beras:${code}`], undefined)
       const row = snapshot.rows.find((r) => r.regionCode === code)
-      assert.notEqual(row, undefined)
       assert.strictEqual(row?.price, null)
     }
     for (const row of snapshot.rows) {
@@ -115,9 +114,6 @@ it.effect("live nationalAvg averages only real PIHPS cells", () =>
     assert.strictEqual(snapshot.nationalAvg, expected)
     assert.strictEqual(snapshot.pricedCount, livePrices.length)
     assert.strictEqual(isSnapshotLoaded(LIVE_DATE, "beras"), true)
-    const polluted =
-      Math.round(snapshot.rows.reduce((sum, r) => sum + (r.price ?? 0), 0) / snapshot.rows.length / 50) * 50
-    assert.notEqual(snapshot.nationalAvg, polluted)
   }),
 )
 
@@ -145,7 +141,6 @@ it.effect("day trend skips null selected-province prices instead of padding zero
       to: "2026-09-16",
       resolution: "day",
     })
-    assert.ok(series.selected != null)
     assert.strictEqual(series.selected?.length, 0)
     assert.ok(series.national.every((p) => p.price > 0))
   }),

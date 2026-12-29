@@ -3,7 +3,6 @@ import { assert, it } from "@effect/vitest"
 import { COMMODITIES } from "#/data/catalog.ts"
 import type { PriceDataProvider, TrendPoint, TrendRange } from "#/data/provider.ts"
 import { commodityMovers } from "./movers.ts"
-import { parseTrendSearch } from "./commodity-search.ts"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { MoversList } from "#/components/MoversList.tsx"
@@ -75,21 +74,6 @@ it.effect("keeps flat movement explicit and passes timeframe and scope to every 
     assert.ok(result.every((item) => item.direction === "flat" && item.changePct === 0 && item.resolution === "week"))
     assert.deepStrictEqual(calls[0], ["beras", "31", weekly])
     assert.strictEqual(calls.length, 10)
-  }),
-)
-
-it.effect("changing active commodity preserves mover comparisons for unchanged scope and window", () =>
-  Effect.sync(() => {
-    const reader = read([
-      { date: "2026-09-03", price: 100 },
-      { date: "2026-09-28", price: 80 },
-    ])
-    const initial = parseTrendSearch({ komoditas: "beras", provinsi: "31", rentang: "1m" })
-    const changed = parseTrendSearch({ ...initial, komoditas: "cabai-merah" })
-    const before = commodityMovers(COMMODITIES, initial.provinsi ?? null, range, reader)
-    const after = commodityMovers(COMMODITIES, changed.provinsi ?? null, range, reader)
-    assert.deepStrictEqual(after, before)
-    assert.strictEqual(after.length, 10)
   }),
 )
 

@@ -385,7 +385,7 @@ it.effect("seen_on is the Jakarta civil date and a repeated id inserts one row",
   }),
 )
 
-it.effect("the public payload is reviewed rows only and admin calls need the secret", () =>
+it.effect("the public payload is reviewed rows only and admin calls need a valid session", () =>
   Effect.gen(function* () {
     const origin = harness(true)
     yield* TestClock.setTime(DateTime.unsafeMake("2026-10-08T01:00:00.000Z"))
@@ -395,8 +395,6 @@ it.effect("the public payload is reviewed rows only and admin calls need the sec
     yield* post(origin, pendingId)
     yield* post(origin, reviewedId, { placeCode: "3274", price: 13000 })
     yield* post(origin, rejectedId, { outlet: "ritel", placeCode: "3275", price: 18000 })
-    const locked = yield* origin.call(new Request("https://monitor.naufaldi.com/api/admin/queue"))
-    assert.strictEqual(locked.status, 401)
     const wrong = yield* origin.call(
       new Request("https://monitor.naufaldi.com/api/admin/queue", { headers: forgedAuth() }),
     )

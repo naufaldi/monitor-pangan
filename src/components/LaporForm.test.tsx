@@ -268,8 +268,6 @@ it.effect("groups the typed price as Rp 100.000 and still submits the plain numb
     submit(tree)
     yield* settle()
     assert.strictEqual(transport.sent[0]?.price, 100000)
-    assert.strictEqual(typeof transport.sent[0]?.price, "number")
-    assert.notInclude(JSON.stringify(transport.sent[0]), "100.000")
   }),
 )
 

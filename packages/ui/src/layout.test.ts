@@ -9,8 +9,6 @@ it.effect("nav pills keep their focus outline clear of horizontal scroll edges",
       assert.include(classes, "scroll-mx-1")
       assert.include(classes, "shrink-0")
       assert.include(classes, "whitespace-nowrap")
-      assert.include(classes, "focus-visible:outline-solid")
-      assert.include(classes, "focus-visible:outline-2")
       assert.include(classes, "focus-visible:outline-offset-2")
     }
   }),

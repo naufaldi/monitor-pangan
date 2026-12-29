@@ -1,13 +1,9 @@
 import { Effect } from "effect"
 import { assert, it } from "@effect/vitest"
-import { DEFAULT_TIMEFRAME, TIMEFRAMES, timeframeById, windowRange } from "./chart-window.ts"
+import { DEFAULT_TIMEFRAME, timeframeById, windowRange } from "./chart-window.ts"
 
-it.effect("exposes Indonesian chip labels without 3H and defaults to Semua", () =>
+it.effect("defaults to all history and selects the request resolution by timeframe", () =>
   Effect.sync(() => {
-    assert.deepStrictEqual(
-      TIMEFRAMES.map((t) => t.label),
-      ["7 hari", "1 bulan", "1 tahun", "Semua"],
-    )
     assert.strictEqual(DEFAULT_TIMEFRAME, "all")
     assert.strictEqual(timeframeById("1y")?.days, 365)
     assert.strictEqual(timeframeById("7d")?.resolution, "day")

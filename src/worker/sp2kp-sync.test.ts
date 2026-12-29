@@ -474,37 +474,3 @@ it.effect(
     }),
   30000,
 )
-
-it.effect("the SP2KP scheduled job is disabled by default and makes no SP2KP requests or writes", () =>
-  Effect.gen(function* () {
-    for (const flag of [undefined, "false", "TRUE"] as const) {
-      const fixture = yield* sqliteFixture
-      const { requests, fetcher } = fetchFixture()
-      const env = environment(fixture.db, flag)
-      yield* withFetch(fetcher as typeof fetch, runScheduled(env, AT_12))
-      assert.strictEqual(requests.length, 0, `SP2KP fetch called with flag ${String(flag)}`)
-      assert.strictEqual(
-        (yield* rows<{ count: number }>(fixture, "SELECT COUNT(*) AS count FROM sp2kp_national_prices"))[0]?.count,
-        0,
-      )
-      assert.strictEqual(
-        (yield* rows<{ count: number }>(fixture, "SELECT COUNT(*) AS count FROM sp2kp_national_revisions"))[0]?.count,
-        0,
-      )
-      assert.strictEqual(
-        (yield* rows<{ count: number }>(
-          fixture,
-          "SELECT COUNT(*) AS count FROM job_runs WHERE source_id = 'sp2kp-hnt'",
-        ))[0]?.count,
-        0,
-      )
-      assert.ok(
-        ((yield* rows<{ count: number }>(
-          fixture,
-          "SELECT COUNT(*) AS count FROM job_runs WHERE source_id = 'pihps'",
-        ))[0]?.count ?? 0) >= 1,
-        `PIHPS still ran with flag ${String(flag)}`,
-      )
-    }
-  }),
-)

@@ -20,8 +20,9 @@ const national = (db: { sqlite: DatabaseSync }, date: string, commodity: string,
 it.effect("serves every national variant from its own store and passes unrelated paths through", () =>
   Effect.gen(function* () {
     const db = yield* sqliteFixture
-    yield* national(db, "2026-12-14", "tepung-terigu", 12724)
+    yield* national(db, "2026-12-11", "tepung-terigu", 12707)
     yield* national(db, "2026-12-15", "tepung-terigu", 12727)
+    yield* national(db, "2026-12-14", "tepung-terigu", 12724)
     yield* national(db, "2026-12-15", "ikan-kembung", 44973)
     const layer = sp2kpReadStoreLayer(db.db)
     const response = yield* request("/api/sp2kp/national").pipe(Effect.provide(layer))

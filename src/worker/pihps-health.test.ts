@@ -201,8 +201,9 @@ it.effect("rejects malformed stored health evidence and disallows mutation metho
     const db = yield* fixture
     yield* db.job("not-a-timestamp", "complete")
     yield* TestClock.setTime("2026-10-19T11:00:00Z")
-    assert.strictEqual((yield* request(db.db)).status, 503)
-    assert.strictEqual((yield* json(yield* request(db.db))).status, "unavailable")
+    const response = yield* request(db.db)
+    assert.strictEqual(response.status, 503)
+    assert.strictEqual((yield* json(response)).status, "unavailable")
     assert.strictEqual((yield* request(db.db, "POST")).status, 405)
   }),
 )

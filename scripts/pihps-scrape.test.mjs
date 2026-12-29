@@ -6,15 +6,7 @@ import { promisify } from "node:util"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import {
-  requestScope,
-  scrapeDate,
-  scrapeDates,
-  summarizeRaw,
-  writeRawAtomic,
-  normalizationReport,
-  SCOPES,
-} from "./pihps-scrape.mjs"
+import { requestScope, scrapeDate, scrapeDates, summarizeRaw, writeRawAtomic, SCOPES } from "./pihps-scrape.mjs"
 
 const date = "2025-10-30"
 const scopes = [
@@ -109,15 +101,7 @@ it.effect("atomic writer retains good cells on a forced failed refresh", () =>
     yield* Effect.promise(() => rm(dir, { recursive: true, force: true }))
   }),
 )
-it.effect("coverage keeps partial dates and chooses newest verified live date only", () =>
-  Effect.sync(() => {
-    const partial = { ...good, date: "2025-10-31", rows: [{ ...good.rows[0], status: "http-error" }, good.rows[1]] }
-    const report = normalizationReport([good, partial], scopes)
-    assert.strictEqual(report.dates.length, 2)
-    assert.strictEqual(report.dates[1].status, "partial-error")
-    assert.strictEqual(report.newestVerifiedLiveDate, "2025-10-30")
-  }),
-)
+
 it.effect("a full-date HTTP outage keeps resumable output, signals failure and backs off before next date", () =>
   Effect.gen(function* () {
     const saved = [],
@@ -181,6 +165,7 @@ it.effect("normalization writes partial coverage alongside retained observations
     )
     const report = JSON.parse(yield* Effect.promise(() => readFile(join(dir, "data/snapshots/coverage.json"), "utf8")))
     const snapshot = JSON.parse(yield* Effect.promise(() => readFile(join(dir, "data/snapshots/2025.json"), "utf8")))
+    assert.strictEqual(report.dates.length, 2)
     assert.strictEqual(report.newestVerifiedLiveDate, "2025-10-30")
     assert.strictEqual(report.dates[1].status, "partial-error")
     assert.strictEqual(snapshot.rows.find((r) => r.date === "2025-10-31" && r.commodity_id === "beras").price, 16300)

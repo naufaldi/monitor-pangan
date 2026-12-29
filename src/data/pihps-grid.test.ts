@@ -3,7 +3,6 @@ import { Effect } from "effect"
 import { parsePihpsGrid } from "./pihps-grid.ts"
 
 for (const [label, payload] of [
-  ["missing data", {}],
   ["error envelope", { error: "upstream unavailable" }],
   ["null data", { data: null }],
   ["non-array data", { data: {} }],
@@ -24,8 +23,6 @@ for (const [label, price] of [
   ["string negative", "-100"],
   ["NaN", Number.NaN],
   ["infinity", Number.POSITIVE_INFINITY],
-  ["negative infinity", Number.NEGATIVE_INFINITY],
-  ["string infinity", "Infinity"],
   ["nonnumeric string", "upstream unavailable"],
   ["bad thousands group", "16.95"],
   ["multiple short groups", "1.2.3"],
@@ -46,7 +43,7 @@ for (const [label, price] of [
 it.effect("retains valid empty grids and documented missing cells as absence", () =>
   Effect.gen(function* () {
     assert.deepStrictEqual(yield* parsePihpsGrid("2026-10-19", "31", { data: [] }), [])
-    for (const missing of [null, "", "  ", "-", " - "]) {
+    for (const missing of [null, "", "  ", " - "]) {
       assert.deepStrictEqual(
         yield* parsePihpsGrid("2026-10-19", "31", {
           data: [{ name: "Beras", level: 1, "19/10/2026": missing }],

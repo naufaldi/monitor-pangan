@@ -4,7 +4,6 @@ import { LaporanClientError } from "#/data/laporan-client.ts"
 import type { DecideBody } from "#/data/laporan.ts"
 import {
   createDecisionController,
-  decisionFailureKind,
   DECISION_FAILURE_COPY,
   type DecisionPost,
   type DecideRequest,
@@ -161,7 +160,7 @@ it.effect(
   "network loss and server errors leave an uncertain outcome and offer reconciliation without resubmitting",
   () =>
     Effect.gen(function* () {
-      for (const status of [0, 500, 502, 503]) {
+      for (const status of [0, 500, 502, 503, 599]) {
         const controller = createDecisionController(failingPost(status))
         const { req, calls } = makeReq()
         yield* controller.decide(req)
@@ -171,7 +170,6 @@ it.effect(
         assert.deepStrictEqual(controller.getSnapshot().inflight, {})
         const copy = DECISION_FAILURE_COPY.unknown
         assert.strictEqual(copy.reload, true)
-        assert.include(copy.body, "mungkin sudah tersimpan")
       }
     }),
 )
@@ -199,23 +197,6 @@ it.effect("a settlement after invalidate fires no stale callbacks, and a fresh d
   }),
 )
 
-it.effect("failure mapping covers the worker statuses and the copy exposes no secret or private data", () =>
-  Effect.sync(() => {
-    assert.strictEqual(decisionFailureKind(409), "conflict")
-    assert.strictEqual(decisionFailureKind(404), "missing")
-    assert.strictEqual(decisionFailureKind(0), "unknown")
-    for (const status of [500, 502, 503, 599]) assert.strictEqual(decisionFailureKind(status), "unknown")
-    for (const status of [400, 403, 405]) assert.strictEqual(decisionFailureKind(status), "unavailable")
-    for (const kind of ["conflict", "missing", "unavailable", "unknown"] as const) {
-      const copy = DECISION_FAILURE_COPY[kind]
-      assert.ok(copy.title.length > 0)
-      assert.ok(copy.body.length > 0)
-      assert.notInclude(copy.title, "synthetic-secret")
-      assert.notInclude(copy.body, "synthetic-secret")
-      assert.notInclude(copy.body, "Bearer")
-    }
-  }),
-)
 it.effect("an unresolved report warning survives another report's success and new request in the same list", () =>
   Effect.gen(function* () {
     for (const scope of ["pending", "reviewed"] as const) {

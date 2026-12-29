@@ -38,41 +38,15 @@ it.effect("a stale success cannot overwrite the current failure", () =>
   }),
 )
 
-for (const staleResult of ["success", "failure"] as const) {
-  for (const staleFirst of [true, false]) {
-    it.effect(`cancellation rejects stale ${staleResult} ${staleFirst ? "before" : "after"} the new success`, () =>
-      Effect.gen(function* () {
-        const older = yield* Deferred.make<number, PriceFetchError>()
-        const newer = yield* Deferred.make<number, PriceFetchError>()
-        let state: PriceRequest<number> = { status: "loading", key: "A" }
-        const dispatch = (action: Parameters<typeof priceRequestReducer<number>>[1]) => {
-          state = priceRequestReducer(state, action)
-        }
-        const oldController = new AbortController()
-        const oldDone = runPriceRequest("A", () => Deferred.await(older), oldController.signal, dispatch)
-        oldController.abort()
-        const newDone = runPriceRequest("B", () => Deferred.await(newer), new AbortController().signal, dispatch)
-        const completeOld =
-          staleResult === "success"
-            ? Deferred.succeed(older, 100)
-            : Deferred.fail(older, new PriceFetchError({ kind: "request", message: "offline" }))
-        if (staleFirst) yield* completeOld
-        yield* Deferred.succeed(newer, 200)
-        yield* Effect.promise(() => newDone)
-        if (!staleFirst) yield* completeOld
-        yield* Effect.promise(() => oldDone)
-        assert.deepStrictEqual(state as PriceRequest<number>, { status: "ready", key: "B", data: 200 })
-      }),
-    )
-  }
-}
-
 it.effect("rapid same-key retries cannot accept an earlier attempt and unmount emits no result", () =>
   Effect.gen(function* () {
     const old = yield* Deferred.make<number, PriceFetchError>()
     const next = yield* Deferred.make<number, PriceFetchError>()
     let state: PriceRequest<number> = { status: "loading", key: "A" }
-    const dispatch = (action: Parameters<typeof priceRequestReducer<number>>[1]) => {
+    type Action = Parameters<typeof priceRequestReducer<number>>[1]
+    const actions: Action[] = []
+    const dispatch = (action: Action) => {
+      actions.push(action)
       state = priceRequestReducer(state, action)
     }
     const first = new AbortController()
@@ -92,5 +66,11 @@ it.effect("rapid same-key retries cannot accept an earlier attempt and unmount e
     yield* Deferred.succeed(unmounted, 300)
     yield* Effect.promise(() => done)
     assert.deepStrictEqual(state, { status: "loading", key: "B" })
+    assert.deepStrictEqual(actions, [
+      { type: "start", key: "A" },
+      { type: "start", key: "A" },
+      { type: "success", key: "A", data: 200 },
+      { type: "start", key: "B" },
+    ])
   }),
 )

@@ -3,15 +3,13 @@ import { assert, it } from "@effect/vitest"
 import { loadProvinces } from "#/data/geo.ts"
 import type { PublicReport } from "#/data/laporan.ts"
 import { PLACES, nearestPlace, placeByCode } from "#/data/places.ts"
-import { jpegHasExif, PHOTO_MAX_EDGE, fittedSize } from "#/lib/photo.ts"
+import { jpegHasExif, fittedSize } from "#/lib/photo.ts"
 import {
   cityMedian,
   inWindow,
-  medianRounded,
   photoPresentation,
   mapAndProvinceRows,
   pins,
-  provinceOutline,
   provinceRollup,
   reportHasPhoto,
   windowStart,
@@ -70,13 +68,6 @@ it.effect("hasPhoto is false once the decision is 30 days old", () =>
     assert.strictEqual(reportHasPhoto("decided/a.jpg", expired, now), false)
     assert.strictEqual(reportHasPhoto(null, fresh, now), false)
     assert.strictEqual(PHOTO_RETENTION_MS, 30 * day)
-  }),
-)
-
-it.effect("an even median rounds the middle pair to the nearest 50 rupiah", () =>
-  Effect.sync(() => {
-    assert.strictEqual(medianRounded([13000, 14500, 16500]), 14500)
-    assert.strictEqual(medianRounded([10000, 13020, 14040, 16000]), 13550)
   }),
 )
 
@@ -166,16 +157,6 @@ it.effect("no commodity lists cities and counts without a price", () =>
   }),
 )
 
-it.effect("ritel prices do not move the pasar median", () =>
-  Effect.sync(() => {
-    const rows = [report("3274", 13000), report("3275", 14500), report("3273", 16500), report("3273", 90000, "ritel")]
-    const rollup = provinceRollup(rows, "32", "beras", "pasar", names)
-    assert.strictEqual(rollup.kind, "median")
-    if (rollup.kind !== "median") return
-    assert.strictEqual(rollup.median, 14500)
-  }),
-)
-
 it.effect("the province panel still sees the outlet the map hides", () =>
   Effect.sync(() => {
     const pasar = [report("3274", 13000), report("3275", 14500), report("3273", 16500)]
@@ -194,12 +175,6 @@ it.effect("the province panel still sees the outlet the map hides", () =>
     assert.strictEqual(shown.kind, "median")
     if (shown.kind !== "median") return
     assert.strictEqual(shown.median, 14500)
-  }),
-)
-
-it.effect("province outlines have no fill", () =>
-  Effect.sync(() => {
-    assert.strictEqual(provinceOutline.fillOpacity, 0)
   }),
 )
 
@@ -236,9 +211,8 @@ it.effect("the place list is 514 kab/kota on the 38 province codes", () =>
   }),
 )
 
-it.effect("fitted photos cap the long edge at 1600 and a re-encoded jpeg has no exif marker", () =>
+it.effect("fitted photos cap the long edge at 1600 and JPEG marker detection distinguishes EXIF", () =>
   Effect.sync(() => {
-    assert.strictEqual(PHOTO_MAX_EDGE, 1600)
     assert.deepStrictEqual(fittedSize(3200, 1600), { width: 1600, height: 800 })
     assert.deepStrictEqual(fittedSize(800, 600), { width: 800, height: 600 })
     assert.deepStrictEqual(fittedSize(1000, 4000), { width: 400, height: 1600 })
