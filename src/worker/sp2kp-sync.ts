@@ -10,7 +10,7 @@ import {
 import { addIsoDays } from "../lib/civil-date.ts"
 import { Sp2kpSyncStore } from "./sp2kp-sync-store.ts"
 
-/** One weekday trigger after both PIHPS runs; 12:00 UTC is 19:00 Asia/Jakarta. */
+/** Shared weekday trigger with PIHPS ingest; 12:00 UTC is 19:00 Asia/Jakarta. */
 export const SP2KP_REFRESH_CRON = "0 12 * * MON-FRI"
 /** Inclusive rolling window for late publication and revisions; never a historical backfill. */
 export const SP2KP_REFRESH_DAYS = 7

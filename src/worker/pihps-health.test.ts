@@ -31,17 +31,17 @@ const fixture = Effect.gen(function* () {
   return { ...db, job }
 })
 
-it.effect("waits for today's pending survey before 17:45 WIB and degrades at the deadline", () =>
+it.effect("waits for today's pending survey before 19:30 WIB and degrades at the deadline", () =>
   Effect.gen(function* () {
     const db = yield* fixture
     yield* db.coverage("2026-10-19", "pending")
-    yield* TestClock.setTime("2026-10-19T10:44:59Z")
+    yield* TestClock.setTime("2026-10-19T12:29:59Z")
     const waiting = yield* request(db.db)
     assert.strictEqual(waiting.status, 200)
     assert.strictEqual(waiting.headers.get("cache-control"), "no-store")
     assert.deepStrictEqual(yield* json(waiting), {
       status: "waiting",
-      checkedAt: "2026-10-19T10:44:59.000Z",
+      checkedAt: "2026-10-19T12:29:59.000Z",
       latestCheckedDate: "2026-10-16",
       latestPricedDate: "2026-10-16",
       oldestUnresolvedDate: "2026-10-19",
@@ -49,7 +49,7 @@ it.effect("waits for today's pending survey before 17:45 WIB and degrades at the
       lastAttemptOutcome: "complete",
       lastSuccessfulRunAt: "2026-10-16T10:15:00Z",
     })
-    yield* TestClock.setTime("2026-10-19T10:45:00Z")
+    yield* TestClock.setTime("2026-10-19T12:30:00Z")
     const late = yield* request(db.db)
     assert.strictEqual(late.status, 503)
     assert.strictEqual((yield* json(late)).status, "degraded")
@@ -71,7 +71,7 @@ it.effect("retains Friday prices on Monday before ingestion without claiming pub
     assert.strictEqual(body.latestCheckedDate, "2026-10-23")
     assert.strictEqual(body.oldestUnresolvedDate, "2026-10-26")
     assert.strictEqual(body.lastAttemptAt, "2026-10-25T10:15:36.607Z")
-    yield* TestClock.setTime("2026-10-26T10:45:00Z")
+    yield* TestClock.setTime("2026-10-26T12:30:00Z")
     assert.strictEqual((yield* json(yield* request(db.db))).status, "degraded")
   }),
 )

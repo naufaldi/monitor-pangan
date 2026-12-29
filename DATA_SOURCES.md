@@ -119,10 +119,12 @@ It is not PIHPS, not a provincial price and not the app's derived national mean.
 - Missing days (weekends, holidays) have no row and are never zero. A newer
   observation with a different price replaces the stored value and is logged in
   `sp2kp_national_revisions`; older evidence cannot apply.
-- Opt-in scheduled refresh: the Worker declares `0 12 * * MON-FRI` (12:00 UTC =
-  19:00 WIB) but the job is disabled by default by the plain var
+- Opt-in scheduled refresh: the Worker declares one cron, `0 12 * * MON-FRI`
+  (12:00 UTC = 19:00 WIB), which runs this job first when enabled, then PIHPS
+  ingest. The SP2KP
+  job is disabled by default by the plain var
   `SP2KP_REFRESH_ENABLED = "false"` in `wrangler.toml`; only the exact value
-  `"true"` enables it. When enabled, one weekday run makes five sequential keyless
+  `"true"` enables it. When it is off, PIHPS still runs. When enabled, one weekday run makes five sequential keyless
   requests for the inclusive 7-day Jakarta window (`max(2026-02-01, today - 6
   days) .. today`), validates with the same rules, writes only the SP2KP tables
   plus a sanitized `job_runs` row (`source_id='sp2kp-hnt'`), and rejects on

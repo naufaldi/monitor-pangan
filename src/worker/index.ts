@@ -1,4 +1,4 @@
-import { Context, Data, Duration, Effect, Layer, Schema } from "effect"
+import { Cause, Context, Data, Duration, Effect, Exit, Layer, Schema } from "effect"
 import { FreshPayloadSchema } from "../data/fresh-payload.ts"
 import { CivilDateSchema } from "../data/price-schema.ts"
 import { STATIC_LIVE_THROUGH } from "../data/fresh-prices.ts"
@@ -166,7 +166,7 @@ export const handleRequest = Effect.fn("Worker.handleRequest")(function* (reques
   })
 })
 
-/** One survey day at each weekday trigger, allowing delayed same-day publication. */
+/** One survey day at the weekday trigger. */
 const CRON_MAX_DAYS = 1
 
 export const handleScheduled = Effect.fn("Worker.scheduled")(function* () {
@@ -175,6 +175,24 @@ export const handleScheduled = Effect.fn("Worker.scheduled")(function* () {
 
 export const handleSp2kpScheduled = Effect.fn("Worker.sp2kpScheduled")(function* (scheduledTime?: number) {
   return yield* refreshSp2kp(scheduledTime)
+})
+
+/** SP2KP first when enabled: the lighter job finishes before the heavier PIHPS ingest. */
+export const handleCombinedScheduled = Effect.fn("Worker.combinedScheduled")(function* (
+  sp2kpEnabled: boolean,
+  scheduledTime?: number,
+  cron?: string,
+) {
+  if (!sp2kpEnabled) {
+    if (cron == null || cron === SP2KP_REFRESH_CRON) yield* Effect.logInfo({ event: "sp2kp_refresh_disabled", cron })
+    return yield* handleScheduled()
+  }
+  const sp2kp = yield* Effect.exit(handleSp2kpScheduled(scheduledTime))
+  const pihps = yield* Effect.exit(handleScheduled())
+  if (Exit.isFailure(pihps) && Exit.isFailure(sp2kp))
+    return yield* Effect.failCause(Cause.sequential(sp2kp.cause, pihps.cause))
+  if (Exit.isFailure(sp2kp)) return yield* Effect.failCause(sp2kp.cause)
+  if (Exit.isFailure(pihps)) return yield* Effect.failCause(pihps.cause)
 })
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
@@ -193,18 +211,13 @@ export default {
   },
   scheduled(event: ScheduledEvent, env: WorkerEnv, ctx: WaitUntil): void {
     const cron = event?.cron
-    if (cron === SP2KP_REFRESH_CRON) {
-      const scheduledTime =
-        typeof event?.scheduledTime === "number" && Number.isFinite(event.scheduledTime)
-          ? event.scheduledTime
-          : undefined
-      const work =
-        env.SP2KP_REFRESH_ENABLED === "true"
-          ? Effect.runPromise(handleSp2kpScheduled(scheduledTime).pipe(Effect.provide(workerLayer(env))))
-          : Effect.runPromise(Effect.logInfo({ event: "sp2kp_refresh_disabled", cron }))
-      ctx.waitUntil(work)
-      return
-    }
-    ctx.waitUntil(Effect.runPromise(handleScheduled().pipe(Effect.provide(workerLayer(env)))))
+    const scheduledTime =
+      typeof event?.scheduledTime === "number" && Number.isFinite(event.scheduledTime) ? event.scheduledTime : undefined
+    const sp2kpEnabled = env.SP2KP_REFRESH_ENABLED === "true" && (cron == null || cron === SP2KP_REFRESH_CRON)
+    ctx.waitUntil(
+      Effect.runPromise(
+        handleCombinedScheduled(sp2kpEnabled, scheduledTime, cron).pipe(Effect.provide(workerLayer(env))),
+      ),
+    )
   },
 }

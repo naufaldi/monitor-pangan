@@ -8,6 +8,8 @@ import { SP2KP_COMMODITIES, SP2KP_METHOD_FROM, SP2KP_SOURCE_ID, type Sp2kpCommod
 export const SP2KP_HISTORY_URL = "https://api-sp2kp.kemendag.go.id/report/api/hnt/history-series"
 /** One request per variant. The gateway allows 100 requests per minute. */
 export const MAX_RANGE_DAYS = 366
+/** Generous per-request budget so a stalled SP2KP response cannot consume the cron wall clock. */
+export const SP2KP_FETCH_TIMEOUT_MS = 60_000
 
 const JAKARTA = DateTime.zoneUnsafeMakeNamed("Asia/Jakarta")
 const Price = Schema.Number.pipe(Schema.finite(), Schema.int(), Schema.positive())
@@ -106,7 +108,11 @@ export const requestHistory = ({
     url.searchParams.set("tanggal_end", to)
     url.searchParams.set("variant_id", String(commodity.variantId))
     const response = yield* Effect.tryPromise({
-      try: () => fetcher(url, { headers: { Accept: "application/json", "User-Agent": "monitor-pangan/0.1.0" } }),
+      try: () =>
+        fetcher(url, {
+          headers: { Accept: "application/json", "User-Agent": "monitor-pangan/0.1.0" },
+          signal: AbortSignal.timeout(SP2KP_FETCH_TIMEOUT_MS),
+        }),
       catch: (cause) => new Sp2kpError({ message: `SP2KP request failed: ${describe(cause)}` }),
     })
     if (!response.ok) return yield* fail(`SP2KP request failed: HTTP ${response.status}`)

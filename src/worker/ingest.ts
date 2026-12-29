@@ -54,6 +54,9 @@ const PIHPS_HEADERS = {
   Accept: "application/json",
 }
 
+/** Generous per-request budget so a stalled PIHPS grid cannot consume the cron wall clock. */
+export const PIHPS_FETCH_TIMEOUT_MS = 60_000
+
 /** Live PIHPS grid. One province, one civil day. */
 export const PihpsHttpLive = Layer.succeed(PihpsSource, {
   fetchGrid: (date, provinceId) =>
@@ -65,10 +68,12 @@ export const PihpsHttpLive = Layer.succeed(PihpsSource, {
         url.searchParams.set("start_date", date)
         url.searchParams.set("end_date", date)
         url.searchParams.set("province_id", provinceId)
-        return fetch(url, { headers: PIHPS_HEADERS }).then((res) => {
-          if (!res.ok) return Promise.reject(new Error(`HTTP ${res.status}`))
-          return res.json()
-        })
+        return fetch(url, { headers: PIHPS_HEADERS, signal: AbortSignal.timeout(PIHPS_FETCH_TIMEOUT_MS) }).then(
+          (res) => {
+            if (!res.ok) return Promise.reject(new Error(`HTTP ${res.status}`))
+            return res.json()
+          },
+        )
       },
       catch: (cause) => new PihpsFetchError({ message: String(cause) }),
     }),

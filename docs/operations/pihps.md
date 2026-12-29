@@ -31,21 +31,23 @@ rounded to Rp 50. Missing provinces stay null.
 Daily scheduling begins strictly after `STATIC_LIVE_THROUGH` (`2026-09-16`).
 The planner chooses the oldest unresolved weekday through today in Jakarta.
 When caught up, it can refresh today's completed survey. Saturday and Sunday
-add no new survey date. The two PIHPS daily triggers are not a full-history repair.
+add no new survey date. The single weekday trigger is not a full-history repair.
 
 ## UTC and Asia/Jakarta schedule
 
 | Checked-in cron | UTC | Asia/Jakarta (WIB, UTC+7) |
 | --- | --- | --- |
-| `15 7 * * MON-FRI` | Monday–Friday 07:15 | Monday–Friday 14:15 |
-| `15 10 * * MON-FRI` | Monday–Friday 10:15 | Monday–Friday 17:15 |
+| `0 12 * * MON-FRI` | Monday–Friday 12:00 | Monday–Friday 19:00 |
 
-`wrangler.toml` also declares `0 12 * * MON-FRI` (12:00 UTC / 19:00 WIB) for the
-opt-in SP2KP HNT refresh. It is disabled by default by the plain var
-`SP2KP_REFRESH_ENABLED = "false"`, dispatches only to the SP2KP handler, and
-never writes PIHPS tables; see the [SP2KP HNT runbook](sp2kp-hnt.md).
+That one trigger runs the opt-in SP2KP HNT refresh first when
+`SP2KP_REFRESH_ENABLED` is exactly `"true"`, then PIHPS ingest, in the same
+invocation. SP2KP stays disabled by default by the plain var
+`SP2KP_REFRESH_ENABLED = "false"`; when it is off, only PIHPS runs. A failure
+in one job does not skip the other; after both settle, any failure still rejects
+the invocation. Each PIHPS and SP2KP HTTP request is aborted after 60 seconds.
+SP2KP never writes PIHPS tables; see the [SP2KP HNT runbook](sp2kp-hnt.md).
 
-The health observation deadline is **17:45 WIB / 10:45 UTC**. Today's unresolved
+The health observation deadline is **19:30 WIB / 12:30 UTC**. Today's unresolved
 survey can be `waiting` before that deadline; it becomes `degraded` at the
 deadline. An older unresolved weekday is degraded at either time. This buffer
 allows publication and execution time; it does not declare that BI must publish
@@ -67,10 +69,11 @@ Its presence in this file does not prove deployed triggers changed.
 | Missing marker | No verified coverage evidence; never infer empty from absent prices or a derived archive. |
 
 One scheduled invocation selects at most one date: 34 requests, concurrency five,
-with no immediate HTTP retry or 60-second sleep in the Worker. The next scheduled
-invocation resumes unresolved work. A failure remains rejected after recording a
-job so Cloudflare can observe the failure. Terminal logs include `pihps_ingest`,
-target date, outcome, category, confirmed rows and job-recording outcome.
+with no immediate HTTP retry or 60-second sleep in the Worker. The next weekday
+invocation resumes unresolved work. There is no same-day second PIHPS run.
+A failure remains rejected after recording a job so Cloudflare can observe the
+failure. Terminal logs include `pihps_ingest`, target date, outcome, category,
+confirmed rows and job-recording outcome.
 
 ## Health and freshness
 
@@ -83,7 +86,7 @@ substituted for the other. `oldestUnresolvedDate` checks every eligible weekday,
 so a newer maximum cannot conceal an old gap. The last attempt and last success
 come from independent bounded job reads. Legacy `failed` becomes public `error`.
 `waiting` does not prove that today's source was queried or that BI has not
-published. For example, Monday before 14:15 WIB can still show Friday's prices
+published. For example, Monday before 19:00 WIB can still show Friday's prices
 with no Monday attempt. The UI uses neutral wording and explains the configured
 weekday schedule. Its retry button only reloads prices and health; it never
 starts ingestion. `checkedAt` is the health-request time, not a source-fetch time.
@@ -274,7 +277,7 @@ Afterward, **remote read-only** deployment inspection is
 Read actual Cron Triggers in Cloudflare's Worker Settings / Trigger Events, or
 the authenticated read-only API
 `GET /accounts/<account-id>/workers/scripts/monitor-pangan/schedules`.
-Verify both `MON-FRI` triggers and record the deployed version and timestamp.
+Verify the single `0 12 * * MON-FRI` trigger and record the deployed version and timestamp.
 Keep credentials out of saved evidence. `wrangler.toml` alone is insufficient.
 
 Read `/api/pihps/health` and `/api/pihps/fresh` from the deployed origin, then
@@ -290,7 +293,7 @@ event are three separate claims. Future events remain pending until observed.
 | Health 503 `unavailable` | Read sanitized `pihps_health_unavailable` logs; check D1 binding/schema/access and malformed timestamps/states. It is not an empty holiday. |
 | Health 503 `degraded` | Inspect `oldestUnresolvedDate`, last attempt and last successful run. Audit the older missing weekday even when today's prices exist. Repair the specific cause/range. |
 | Stale prices with health `ok` | Compare checked/priced dates. Completed empty surveys can leave the last observation older; do not fill missing prices. Check selected commodity/province too. |
-| `waiting` / `pending` | Before 17:45 WIB, allow scheduled publication checks. After the deadline it is degraded; later successful zero-cell evidence can finalize the prior day as empty. |
+| `waiting` / `pending` | Before 19:30 WIB, allow the scheduled publication check. After the deadline it is degraded; later successful zero-cell evidence can finalize the prior day as empty. |
 | Latest attempt `error` | Earlier readable prices remain usable but do not prove the latest invocation succeeded. Inspect job/log category and next successful invocation. |
 | Freshness 503 while HTML loads | The overlay is unavailable, not confirmed empty. HTML logs identify that fallback; preserve the browser's last usable overlay on failed refresh. |
 | Missing/corrupt archive | Restore the tracked `data/history/pihps/` files from the reviewed branch, then run `pnpm history:pihps:validate`. Do not bypass a failed hash/schema check, substitute a moving branch tip or infer holidays from omissions. |

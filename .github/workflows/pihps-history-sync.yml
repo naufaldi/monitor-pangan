@@ -2,8 +2,7 @@ name: PIHPS archive synchronization
 
 on:
   schedule:
-    - cron: '45 7 * * MON-FRI'
-    - cron: '45 10 * * MON-FRI'
+    - cron: '30 12 * * MON-FRI'
   workflow_dispatch:
     inputs:
       max_events:
